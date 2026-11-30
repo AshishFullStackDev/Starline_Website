@@ -34,148 +34,209 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Sky Roller Ride",
-          "item": "https://starlineadventure.com/product/sky-roller-ride.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Sky Roller - Commercial Adventure Attraction",
-      "description": "Starline Adventures manufactures Sky Roller rides in India for adventure parks, resorts and tourism projects. Get custom design, manufacturing, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/sky_roller_square.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures Pvt Ltd"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/sky-roller-ride.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure Rides",
-      "url": "https://starlineadventure.com/product/sky-roller-ride.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "What is a Sky Roller ride?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "A Sky Roller ride is an aerial adventure attraction featuring a specialized rolling wheel-cage or trolley frame suspended along a high-tension cable line, allowing riders to roll smoothly over scenic park terrain or elevations."
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
           }
         },
         {
-          "@type": "Question",
-          "name": "What is the cost of Sky Roller in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The cost of a Sky Roller ride in India depends on track span, tower height, structural specifications, single or dual line configuration, site topography, foundation requirements, transportation and on-site installation. Starline Adventures provides project-specific quotations based on your venue requirements."
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/sky-roller-ride.html#webpage",
+          "url": "https://starlineadventure.com/product/sky-roller-ride.html",
+          "name": "Sky Roller Manufacturer in India | Design, Price & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures Sky Roller rides in India for adventure parks, resorts and tourism projects. Get custom design, manufacturing, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/sky_roller_square.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/sky-roller-ride.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/sky-roller-ride.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/sky-roller-ride.html#service"
           }
         },
         {
-          "@type": "Question",
-          "name": "What track span or length is available for Sky Roller?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Sky Roller track spans typically range from 50 meters to 200 meters or more, engineered according to the available property span, elevation difference, and facility layout."
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/sky-roller-ride.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Sky Roller Ride",
+              "item": "https://starlineadventure.com/product/sky-roller-ride.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/sky-roller-ride.html#service",
+          "name": "Sky Roller - Commercial Adventure Attraction",
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure Rides",
+          "description": "Starline Adventures manufactures Sky Roller rides in India for adventure parks, resorts and tourism projects. Get custom design, manufacturing, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/sky_roller_square.jpeg",
+          "url": "https://starlineadventure.com/product/sky-roller-ride.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/sky-roller-ride.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "What is the maximum rider weight capacity for Sky Roller?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The standard maximum rider weight capacity is 110 kg per participant, secured with safety harnesses, seat restraints, and tandem guide wheels."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What age group can use the Sky Roller ride?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Sky Roller is generally recommended for participants aged 10 years and above who can fit securely within the safety restraint harness and follow operational guidelines."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline Adventures manufacture Sky Roller in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures manufactures Sky Roller rides in India, handling structural steel fabrication, rolling cage assembly, equipment supply, and complete site installation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline provide Sky Roller installation across India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures provides turnkey installation across India, including site assessment, foundation drawings, structural tower erection, cable tensioning, operational trial runs, and staff guidance."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can Sky Roller be customized for our site?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Sky Roller systems can be customized with single track, parallel dual track, or reciprocal two-way configurations to suit natural gradients, resort landscapes, and adventure park layouts."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What information is required to get a Sky Roller quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "To receive an itemized quotation, share your site location, available span length, terrain conditions (flat, slope, or natural elevation), and desired track configuration."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Where can Sky Roller rides be installed?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Sky Roller rides can be installed in commercial adventure parks, theme parks, destination resorts, eco-tourism projects, agro-tourism centers, and outdoor recreational destinations with suitable overhead clearance."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/sky-roller-ride.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is a Sky Roller ride?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "A Sky Roller ride is an aerial adventure attraction featuring a specialized rolling wheel-cage or trolley frame suspended along a high-tension cable line, allowing riders to roll smoothly over scenic park terrain or elevations."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the cost of Sky Roller in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The cost of a Sky Roller ride in India depends on track span, tower height, structural specifications, single or dual line configuration, site topography, foundation requirements, transportation and on-site installation. Starline Adventures provides project-specific quotations based on your venue requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What track span or length is available for Sky Roller?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Sky Roller track spans typically range from 50 meters to 200 meters or more, engineered according to the available property span, elevation difference, and facility layout."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the maximum rider weight capacity for Sky Roller?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The standard maximum rider weight capacity is 110 kg per participant, secured with safety harnesses, seat restraints, and tandem guide wheels."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What age group can use the Sky Roller ride?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Sky Roller is generally recommended for participants aged 10 years and above who can fit securely within the safety restraint harness and follow operational guidelines."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures manufacture Sky Roller in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures manufactures Sky Roller rides in India, handling structural steel fabrication, rolling cage assembly, equipment supply, and complete site installation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline provide Sky Roller installation across India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures provides turnkey installation across India, including site assessment, foundation drawings, structural tower erection, cable tensioning, operational trial runs, and staff guidance."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Sky Roller be customized for our site?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Sky Roller systems can be customized with single track, parallel dual track, or reciprocal two-way configurations to suit natural gradients, resort landscapes, and adventure park layouts."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What information is required to get a Sky Roller quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "To receive an itemized quotation, share your site location, available span length, terrain conditions (flat, slope, or natural elevation), and desired track configuration."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Where can Sky Roller rides be installed?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Sky Roller rides can be installed in commercial adventure parks, theme parks, destination resorts, eco-tourism projects, agro-tourism centers, and outdoor recreational destinations with suitable overhead clearance."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

@@ -40,110 +40,171 @@
 
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
     {
-      "@type": "ListItem",
-      "position": 1,
-      "name": "Home",
-      "item": "https://starlineadventure.com/"
-    },
-    {
-      "@type": "ListItem",
-      "position": 2,
-      "name": "Products",
-      "item": "https://starlineadventure.com/products.html"
-    },
-    {
-      "@type": "ListItem",
-      "position": 3,
-      "name": "Cargo Nets & Net Bridges",
-      "item": "https://starlineadventure.com/product/cargo-nets-net-bridges.html"
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
+        },
+        {
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/cargo-nets-net-bridges.html#webpage",
+          "url": "https://starlineadventure.com/product/cargo-nets-net-bridges.html",
+          "name": "Cargo Nets & Net Bridges Manufacturer in India | Starline Adventures",
+          "description": "UV-stabilized 12–18mm braided nylon cargo scrambling nets, V-trough net walkways & cylindrical tunnel net bridges manufactured in India by Starline Adventures.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/equipment/Cargo%20Nets%20%26%20Net%20Bridges.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/cargo-nets-net-bridges.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/cargo-nets-net-bridges.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/cargo-nets-net-bridges.html#service"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/cargo-nets-net-bridges.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Cargo Nets & Net Bridges",
+              "item": "https://starlineadventure.com/product/cargo-nets-net-bridges.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/cargo-nets-net-bridges.html#service",
+          "name": "Cargo Nets & Net Bridges - Commercial Adventure Equipment",
+          "serviceType": "Commercial Adventure Equipment Manufacturing & Supply",
+          "category": "Adventure Equipment",
+          "description": "UV-stabilized 12–18mm braided nylon cargo scrambling nets, V-trough net walkways & cylindrical tunnel net bridges manufactured in India by Starline Adventures.",
+          "image": "https://starlineadventure.com/images/equipment/Cargo%20Nets%20%26%20Net%20Bridges.jpeg",
+          "url": "https://starlineadventure.com/product/cargo-nets-net-bridges.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/cargo-nets-net-bridges.html#webpage"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/cargo-nets-net-bridges.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What rope diameter and mesh opening are used for cargo climbing nets?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We manufacture cargo nets with 12mm to 18mm UV-stabilized braided nylon/polypropylene ropes and 150mm × 150mm to 250mm × 250mm square mesh openings."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What styles of suspended net bridges are available?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We fabricate Full Cylindrical Tunnel Bridges, V-Profile Net Walkways, and U-Channel Suspended Net Bridges suspended on 12mm–16mm galvanized steel cables."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Are the rope junctions knotted or spliced?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Both knotted and spliced clean-finish junctions are available depending on whether the net is intended for climbing faces, barefoot kid play, or obstacle crossings."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How do the nets hold up against sun and monsoon rains?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Our synthetic cordage is 100% UV-stabilized, rot-proof, and mildew-resistant for long outdoor lifespan."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can cargo nets be custom-made to fit our existing steel frames?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Provide the clear span dimensions and anchoring frame details, and we will fabricate custom nets with matching shackles and tensioning hardware."
+              }
+            }
+          ]
+        }
+      ]
     }
-  ]
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Product",
-  "name": "Cargo Nets & Net Bridges - Commercial Adventure Equipment",
-  "description": "UV-stabilized 12–18mm braided nylon cargo scrambling nets, V-trough net walkways & cylindrical tunnel net bridges manufactured in India by Starline Adventures.",
-  "image": "https://starlineadventure.com/images/equipment/Cargo%20Nets%20%26%20Net%20Bridges.jpeg",
-  "brand": {
-    "@type": "Brand",
-    "name": "Starline Adventures Pvt Ltd"
-  },
-  "manufacturer": {
-    "@type": "Organization",
-    "name": "Starline Adventures Pvt Ltd",
-    "url": "https://starlineadventure.com/",
-    "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-      "addressLocality": "Nagpur",
-      "addressRegion": "Maharashtra",
-      "postalCode": "441302",
-      "addressCountry": "IN"
-    }
-  },
-  "category": "Adventure Equipment",
-  "url": "https://starlineadventure.com/product/cargo-nets-net-bridges.html"
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What rope diameter and mesh opening are used for cargo climbing nets?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "We manufacture cargo nets with 12mm to 18mm UV-stabilized braided nylon/polypropylene ropes and 150mm × 150mm to 250mm × 250mm square mesh openings."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What styles of suspended net bridges are available?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "We fabricate Full Cylindrical Tunnel Bridges, V-Profile Net Walkways, and U-Channel Suspended Net Bridges suspended on 12mm–16mm galvanized steel cables."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Are the rope junctions knotted or spliced?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Both knotted and spliced clean-finish junctions are available depending on whether the net is intended for climbing faces, barefoot kid play, or obstacle crossings."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How do the nets hold up against sun and monsoon rains?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Our synthetic cordage is 100% UV-stabilized, rot-proof, and mildew-resistant for long outdoor lifespan."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Can cargo nets be custom-made to fit our existing steel frames?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Provide the clear span dimensions and anchoring frame details, and we will fabricate custom nets with matching shackles and tensioning hardware."
-      }
-    }
-  ]
-}
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

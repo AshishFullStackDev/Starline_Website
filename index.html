@@ -43,16 +43,35 @@
                     "@type": "Organization",
                     "@id": "https://starlineadventure.com/#organization",
                     "name": "Starline Adventures Pvt Ltd",
+                    "alternateName": "Starline Adventures",
                     "url": "https://starlineadventure.com/",
-                    "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
+                    "logo": {
+                        "@type": "ImageObject",
+                        "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+                    },
                     "telephone": "+91-94249-04000",
-                    "email": "starlineadventure@gmail.com"
+                    "email": "starlineadventure@gmail.com",
+                    "address": {
+                        "@type": "PostalAddress",
+                        "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+                        "addressLocality": "Nagpur",
+                        "addressRegion": "Maharashtra",
+                        "postalCode": "441302",
+                        "addressCountry": "IN"
+                    },
+                    "sameAs": [
+                        "https://www.facebook.com/starlineadventures",
+                        "https://www.instagram.com/starlineadventures",
+                        "https://www.youtube.com/@starlineadventures",
+                        "https://www.linkedin.com/company/starlineadventures"
+                    ]
                 },
                 {
                     "@type": "LocalBusiness",
                     "@id": "https://starlineadventure.com/#localbusiness",
                     "name": "Starline Adventures Pvt Ltd",
                     "url": "https://starlineadventure.com/",
+                    "image": "https://starlineadventure.com/images/activities/zipline_square.jpeg",
                     "telephone": "+91-94249-04000",
                     "email": "starlineadventure@gmail.com",
                     "address": {
@@ -74,6 +93,27 @@
                     "url": "https://starlineadventure.com/",
                     "publisher": {
                         "@id": "https://starlineadventure.com/#organization"
+                    }
+                },
+                {
+                    "@type": "WebPage",
+                    "@id": "https://starlineadventure.com/#webpage",
+                    "url": "https://starlineadventure.com/",
+                    "name": "Adventure Rides & Adventure Park Equipment Manufacturer in India | Starline Adventures",
+                    "description": "Starline Adventures manufactures and installs adventure rides and adventure park equipment including ziplines, giant swings, rope courses, climbing walls and other recreational attractions across India.",
+                    "inLanguage": "en-IN",
+                    "isPartOf": {
+                        "@id": "https://starlineadventure.com/#website"
+                    },
+                    "about": {
+                        "@id": "https://starlineadventure.com/#organization"
+                    },
+                    "publisher": {
+                        "@id": "https://starlineadventure.com/#organization"
+                    },
+                    "primaryImageOfPage": {
+                        "@type": "ImageObject",
+                        "url": "https://starlineadventure.com/images/activities/zipline_square.jpeg"
                     }
                 }
             ]

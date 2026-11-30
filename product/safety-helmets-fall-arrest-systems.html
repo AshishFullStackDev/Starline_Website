@@ -40,110 +40,171 @@
 
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
     {
-      "@type": "ListItem",
-      "position": 1,
-      "name": "Home",
-      "item": "https://starlineadventure.com/"
-    },
-    {
-      "@type": "ListItem",
-      "position": 2,
-      "name": "Products",
-      "item": "https://starlineadventure.com/products.html"
-    },
-    {
-      "@type": "ListItem",
-      "position": 3,
-      "name": "Safety Helmets & Fall-Arrest Systems",
-      "item": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html"
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
+        },
+        {
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html#webpage",
+          "url": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html",
+          "name": "Safety Helmets & Fall-Arrest Systems Supplier in India | Starline Adventures",
+          "description": "CE EN 12492 ABS adventure helmets, EN 360 self-retracting lifelines (6–30m), EN 355 energy-absorbing Y-lanyards & EN 341 rescue descent kits supplied in India.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/equipment/Safety%20Helmets%20%26%20Fall-Arrest%20Systems.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html#service"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Safety Helmets & Fall-Arrest Systems",
+              "item": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html#service",
+          "name": "Safety Helmets & Fall-Arrest Systems - Commercial Adventure Equipment",
+          "serviceType": "Commercial Adventure Equipment Manufacturing & Supply",
+          "category": "Adventure Equipment",
+          "description": "CE EN 12492 ABS adventure helmets, EN 360 self-retracting lifelines (6–30m), EN 355 energy-absorbing Y-lanyards & EN 341 rescue descent kits supplied in India.",
+          "image": "https://starlineadventure.com/images/equipment/Safety%20Helmets%20%26%20Fall-Arrest%20Systems.jpeg",
+          "url": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html#webpage"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What head sizes do your adventure safety helmets accommodate?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The universal dial-fit ratchet adjustment accommodates head sizes from 48cm to 62cm, fitting both youth visitors and adults securely."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What cable lengths are available for Self-Retracting Lifelines (SRLs)?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Galvanized steel wire SRL inertia reels are available in lengths from 6 meters up to 30 meters to suit climbing walls, quick-jump decks, and towers."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Why use twin-leg Y-lanyards with energy absorbers?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Twin-leg Y-lanyards allow 100% continuous tie-off when moving between safety anchors, while integrated tear-webbing absorbers limit impact force during a fall."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is included in your emergency rescue kit?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Rescue kits feature an EN 341 automatic controlled descent device (0.8–1.5 m/s descent), a 4:1 mechanical haul kit, and a 50m–100m rescue line."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Do these PPE items conform to European CE safety standards?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Components comply with CE EN 12492 (helmets), EN 360 (SRLs), EN 355 (lanyards), and EN 341 (rescue devices)."
+              }
+            }
+          ]
+        }
+      ]
     }
-  ]
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Product",
-  "name": "Safety Helmets & Fall-Arrest Systems - Commercial Adventure Equipment",
-  "description": "CE EN 12492 ABS adventure helmets, EN 360 self-retracting lifelines (6–30m), EN 355 energy-absorbing Y-lanyards & EN 341 rescue descent kits supplied in India.",
-  "image": "https://starlineadventure.com/images/equipment/Safety%20Helmets%20%26%20Fall-Arrest%20Systems.jpeg",
-  "brand": {
-    "@type": "Brand",
-    "name": "Starline Adventures Pvt Ltd"
-  },
-  "manufacturer": {
-    "@type": "Organization",
-    "name": "Starline Adventures Pvt Ltd",
-    "url": "https://starlineadventure.com/",
-    "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-      "addressLocality": "Nagpur",
-      "addressRegion": "Maharashtra",
-      "postalCode": "441302",
-      "addressCountry": "IN"
-    }
-  },
-  "category": "Adventure Equipment",
-  "url": "https://starlineadventure.com/product/safety-helmets-fall-arrest-systems.html"
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What head sizes do your adventure safety helmets accommodate?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "The universal dial-fit ratchet adjustment accommodates head sizes from 48cm to 62cm, fitting both youth visitors and adults securely."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What cable lengths are available for Self-Retracting Lifelines (SRLs)?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Galvanized steel wire SRL inertia reels are available in lengths from 6 meters up to 30 meters to suit climbing walls, quick-jump decks, and towers."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Why use twin-leg Y-lanyards with energy absorbers?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Twin-leg Y-lanyards allow 100% continuous tie-off when moving between safety anchors, while integrated tear-webbing absorbers limit impact force during a fall."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What is included in your emergency rescue kit?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Rescue kits feature an EN 341 automatic controlled descent device (0.8–1.5 m/s descent), a 4:1 mechanical haul kit, and a 50m–100m rescue line."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Do these PPE items conform to European CE safety standards?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Components comply with CE EN 12492 (helmets), EN 360 (SRLs), EN 355 (lanyards), and EN 341 (rescue devices)."
-      }
-    }
-  ]
-}
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

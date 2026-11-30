@@ -42,154 +42,215 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
         },
         {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Activities",
-          "item": "https://starlineadventure.com/products.html#activities"
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/rifle-shooting-range.html#webpage",
+          "url": "https://starlineadventure.com/product/rifle-shooting-range.html",
+          "name": "Rifle Shooting Range Manufacturer in India | Price, Design & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures Rifle Shooting Ranges in India for adventure parks, resorts, schools and recreation projects. Get custom design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/rifle_shooting.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/rifle-shooting-range.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/rifle-shooting-range.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/rifle-shooting-range.html#service"
+          }
         },
         {
-          "@type": "ListItem",
-          "position": 4,
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/rifle-shooting-range.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Activities",
+              "item": "https://starlineadventure.com/products.html#activities"
+            },
+            {
+              "@type": "ListItem",
+              "position": 4,
+              "name": "Rifle Shooting Range",
+              "item": "https://starlineadventure.com/product/rifle-shooting-range.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/rifle-shooting-range.html#service",
           "name": "Rifle Shooting Range",
-          "item": "https://starlineadventure.com/product/rifle-shooting-range.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Rifle Shooting Range",
-      "description": "Starline Adventures manufactures Rifle Shooting Ranges in India for adventure parks, resorts, schools and recreation projects. Get custom design, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/rifle_shooting.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/rifle-shooting-range.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure / Recreation Equipment",
-      "url": "https://starlineadventure.com/product/rifle-shooting-range.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Is Starline Adventures a Rifle Shooting Range manufacturer in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures manufactures, supplies and installs customized Rifle Shooting Range setups for recreation, adventure, tourism and other suitable projects across India."
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure / Recreation Equipment",
+          "description": "Starline Adventures manufactures Rifle Shooting Ranges in India for adventure parks, resorts, schools and recreation projects. Get custom design, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/rifle_shooting.jpeg",
+          "url": "https://starlineadventure.com/product/rifle-shooting-range.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/rifle-shooting-range.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "What type of rifle is used in the Rifle Shooting Range?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current product specification lists .177 calibre target air rifles. Final equipment selection should be confirmed according to the project configuration."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How many shooting lanes can be provided?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current published configuration supports 2 to 6 shooting lanes. Custom layouts can be discussed according to the available site and project requirements."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the standard target distance?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current specification lists a 10-metre standard target distance. Final layout should be confirmed during project planning."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the Rifle Shooting Range be installed indoors?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. The current specification supports indoor and outdoor range installation, subject to suitable site conditions and appropriate safety arrangements."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the Rifle Shooting Range be customized?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures can customize the lane configuration, layout, dimensions, finish and other project requirements based on the site."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the price of a Rifle Shooting Range in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The price depends on the number of lanes, range size, equipment, target system, safety infrastructure, customization, transportation and installation. Contact Starline Adventures for a project-specific quotation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline provide installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures provides supply and installation support across India."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What safety equipment is included?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current product specification includes safety lane partitions, pellet-catcher target boxes, ballistic safety backstop curtains and shooting glasses. Final safety equipment should be confirmed in the project quotation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How can I get a quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Customers can submit an enquiry through the page, call Starline Adventures or contact the company through WhatsApp with their project location, required number of lanes and available space."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/rifle-shooting-range.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Is Starline Adventures a Rifle Shooting Range manufacturer in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures manufactures, supplies and installs customized Rifle Shooting Range setups for recreation, adventure, tourism and other suitable projects across India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What type of rifle is used in the Rifle Shooting Range?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current product specification lists .177 calibre target air rifles. Final equipment selection should be confirmed according to the project configuration."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How many shooting lanes can be provided?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current published configuration supports 2 to 6 shooting lanes. Custom layouts can be discussed according to the available site and project requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the standard target distance?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current specification lists a 10-metre standard target distance. Final layout should be confirmed during project planning."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the Rifle Shooting Range be installed indoors?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. The current specification supports indoor and outdoor range installation, subject to suitable site conditions and appropriate safety arrangements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the Rifle Shooting Range be customized?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures can customize the lane configuration, layout, dimensions, finish and other project requirements based on the site."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the price of a Rifle Shooting Range in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The price depends on the number of lanes, range size, equipment, target system, safety infrastructure, customization, transportation and installation. Contact Starline Adventures for a project-specific quotation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline provide installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures provides supply and installation support across India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What safety equipment is included?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current product specification includes safety lane partitions, pellet-catcher target boxes, ballistic safety backstop curtains and shooting glasses. Final safety equipment should be confirmed in the project quotation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How can I get a quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Customers can submit an enquiry through the page, call Starline Adventures or contact the company through WhatsApp with their project location, required number of lanes and available space."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

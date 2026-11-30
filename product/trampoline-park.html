@@ -34,162 +34,223 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
         },
         {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Activities",
-          "item": "https://starlineadventure.com/products.html#activities"
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/trampoline-park.html#webpage",
+          "url": "https://starlineadventure.com/product/trampoline-park.html",
+          "name": "Trampoline Park Manufacturer in India | Price, Design & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures commercial Trampoline Parks in India for adventure parks, resorts and recreation projects. Get custom design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/trampoline.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/trampoline-park.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/trampoline-park.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/trampoline-park.html#service"
+          }
         },
         {
-          "@type": "ListItem",
-          "position": 4,
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/trampoline-park.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Activities",
+              "item": "https://starlineadventure.com/products.html#activities"
+            },
+            {
+              "@type": "ListItem",
+              "position": 4,
+              "name": "Trampoline Park",
+              "item": "https://starlineadventure.com/product/trampoline-park.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/trampoline-park.html#service",
           "name": "Trampoline Park",
-          "item": "https://starlineadventure.com/product/trampoline-park.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Trampoline Park",
-      "description": "Starline Adventures manufactures commercial Trampoline Parks in India for adventure parks, resorts and recreation projects. Get custom design, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/trampoline.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/trampoline-park.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Trampoline Park / Recreation Equipment",
-      "url": "https://starlineadventure.com/product/trampoline-park.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Is Starline Adventures a Trampoline Park manufacturer in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures manufactures, supplies and installs customized commercial trampoline systems and trampoline park configurations for suitable recreation, adventure, resort and tourism projects across India."
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Trampoline Park / Recreation Equipment",
+          "description": "Starline Adventures manufactures commercial Trampoline Parks in India for adventure parks, resorts and recreation projects. Get custom design, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/trampoline.jpeg",
+          "url": "https://starlineadventure.com/product/trampoline-park.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/trampoline-park.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "What age group can use the trampoline?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current product specification lists 4 years and above. Actual operating rules should be determined according to the final configuration, supervision requirements and project operating policy."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the maximum rider weight?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current published specification lists a maximum of 100 kg per jumper. Final limits should be confirmed for the selected configuration."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the trampoline park be customized?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures can customize the dimensions, number of stations, layout, configuration and finish according to the project."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can a trampoline park be installed indoors?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. The current product supports indoor arena and outdoor adventure park installation, subject to suitable site conditions."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What sizes are available?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current specification ranges from approximately 10 ft round modular units to larger multi-bay continuous arenas. Final dimensions depend on the project layout."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the price of a trampoline park in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The price depends on the total area, number of stations, frame structure, jumping mats, springs, safety padding, enclosure system, customization, transportation and installation. Contact Starline Adventures for a project-specific quotation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline Adventures provide installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures provides supply and installation support across India."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What safety features are included?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current product specification includes high-density safety padding, safety enclosure netting and steel enclosure uprights. Final safety arrangements depend on the selected configuration."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can a trampoline park be designed for a resort?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures can develop customized trampoline configurations for suitable resort, recreation and tourism projects based on the available space and intended use."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How can I get a quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Customers can submit an enquiry through the website, call Starline Adventures or contact the company through WhatsApp with their project location, available area and required trampoline configuration."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/trampoline-park.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Is Starline Adventures a Trampoline Park manufacturer in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures manufactures, supplies and installs customized commercial trampoline systems and trampoline park configurations for suitable recreation, adventure, resort and tourism projects across India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What age group can use the trampoline?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current product specification lists 4 years and above. Actual operating rules should be determined according to the final configuration, supervision requirements and project operating policy."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the maximum rider weight?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current published specification lists a maximum of 100 kg per jumper. Final limits should be confirmed for the selected configuration."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the trampoline park be customized?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures can customize the dimensions, number of stations, layout, configuration and finish according to the project."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can a trampoline park be installed indoors?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. The current product supports indoor arena and outdoor adventure park installation, subject to suitable site conditions."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What sizes are available?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current specification ranges from approximately 10 ft round modular units to larger multi-bay continuous arenas. Final dimensions depend on the project layout."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the price of a trampoline park in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The price depends on the total area, number of stations, frame structure, jumping mats, springs, safety padding, enclosure system, customization, transportation and installation. Contact Starline Adventures for a project-specific quotation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures provide installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures provides supply and installation support across India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What safety features are included?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current product specification includes high-density safety padding, safety enclosure netting and steel enclosure uprights. Final safety arrangements depend on the selected configuration."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can a trampoline park be designed for a resort?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures can develop customized trampoline configurations for suitable resort, recreation and tourism projects based on the available space and intended use."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How can I get a quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Customers can submit an enquiry through the website, call Starline Adventures or contact the company through WhatsApp with their project location, available area and required trampoline configuration."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

@@ -40,110 +40,171 @@
 
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
     {
-      "@type": "ListItem",
-      "position": 1,
-      "name": "Home",
-      "item": "https://starlineadventure.com/"
-    },
-    {
-      "@type": "ListItem",
-      "position": 2,
-      "name": "Products",
-      "item": "https://starlineadventure.com/products.html"
-    },
-    {
-      "@type": "ListItem",
-      "position": 3,
-      "name": "Adventure Park Platforms",
-      "item": "https://starlineadventure.com/product/adventure-park-platforms.html"
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
+        },
+        {
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/adventure-park-platforms.html#webpage",
+          "url": "https://starlineadventure.com/product/adventure-park-platforms.html",
+          "name": "Adventure Park Platforms Manufacturer in India | Starline Adventures",
+          "description": "Pre-engineered IS 2062 steel zipline takeoff hubs, landing decks & intermediate activity platforms rated 500 kg/m² with 22 kN PPE anchors by Starline Adventures.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/equipment/Adventure%20Park%20Platforms.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/adventure-park-platforms.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/adventure-park-platforms.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/adventure-park-platforms.html#service"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/adventure-park-platforms.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Adventure Park Platforms",
+              "item": "https://starlineadventure.com/product/adventure-park-platforms.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/adventure-park-platforms.html#service",
+          "name": "Adventure Park Platforms - Commercial Adventure Equipment",
+          "serviceType": "Commercial Adventure Equipment Manufacturing & Supply",
+          "category": "Adventure Equipment",
+          "description": "Pre-engineered IS 2062 steel zipline takeoff hubs, landing decks & intermediate activity platforms rated 500 kg/m² with 22 kN PPE anchors by Starline Adventures.",
+          "image": "https://starlineadventure.com/images/equipment/Adventure%20Park%20Platforms.jpeg",
+          "url": "https://starlineadventure.com/product/adventure-park-platforms.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/adventure-park-platforms.html#webpage"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/adventure-park-platforms.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What steel grade and live load capacity do Starline park platforms support?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Platforms are built using IS 2062 Grade E250 / E350 structural steel I-beams and SHS sections designed for distributed live loads up to 500 kg/m²."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What safety railings and gates are included on launch decks?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Every platform features 1.2m continuous perimeter steel balustrades with infill mesh and self-closing gravity safety gates at entry/dispatch zones."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Are certified PPE harness anchor points built into the platforms?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Platforms include multi-directional PPE safety anchor eyelets rated to 22 kN each for operators and queued guests."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What flooring options are offered for weather resistance?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We offer anti-slip chequered diamond steel plating or corrosion-proof heavy FRP grating for rapid water drainage."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline provide foundation drawings and installation across India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. We supply civil foundation layout drawings and send experienced rigging and erection crews anywhere in India."
+              }
+            }
+          ]
+        }
+      ]
     }
-  ]
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Product",
-  "name": "Adventure Park Platforms - Commercial Adventure Equipment",
-  "description": "Pre-engineered IS 2062 steel zipline takeoff hubs, landing decks & intermediate activity platforms rated 500 kg/m² with 22 kN PPE anchors by Starline Adventures.",
-  "image": "https://starlineadventure.com/images/equipment/Adventure%20Park%20Platforms.jpeg",
-  "brand": {
-    "@type": "Brand",
-    "name": "Starline Adventures Pvt Ltd"
-  },
-  "manufacturer": {
-    "@type": "Organization",
-    "name": "Starline Adventures Pvt Ltd",
-    "url": "https://starlineadventure.com/",
-    "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-      "addressLocality": "Nagpur",
-      "addressRegion": "Maharashtra",
-      "postalCode": "441302",
-      "addressCountry": "IN"
-    }
-  },
-  "category": "Adventure Equipment",
-  "url": "https://starlineadventure.com/product/adventure-park-platforms.html"
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What steel grade and live load capacity do Starline park platforms support?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Platforms are built using IS 2062 Grade E250 / E350 structural steel I-beams and SHS sections designed for distributed live loads up to 500 kg/m²."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What safety railings and gates are included on launch decks?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Every platform features 1.2m continuous perimeter steel balustrades with infill mesh and self-closing gravity safety gates at entry/dispatch zones."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Are certified PPE harness anchor points built into the platforms?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Platforms include multi-directional PPE safety anchor eyelets rated to 22 kN each for operators and queued guests."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What flooring options are offered for weather resistance?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "We offer anti-slip chequered diamond steel plating or corrosion-proof heavy FRP grating for rapid water drainage."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Does Starline provide foundation drawings and installation across India?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. We supply civil foundation layout drawings and send experienced rigging and erection crews anywhere in India."
-      }
-    }
-  ]
-}
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

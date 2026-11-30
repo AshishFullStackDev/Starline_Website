@@ -42,164 +42,225 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Net Climbing",
-          "item": "https://starlineadventure.com/product/net-climbing.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Net Climbing - Commercial Adventure Attraction",
-      "description": "Starline Adventures manufactures Net Climbing systems in India for adventure parks, resorts, schools and tourism projects. Get custom design, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/net-climbing.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures Pvt Ltd"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/net-climbing.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure Rides",
-      "url": "https://starlineadventure.com/product/net-climbing.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "What is Net Climbing?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Net Climbing is an adventure activity utilizing tensioned cargo or rope netting mounted onto a structural frame or tower, allowing participants to climb upward, traverse horizontally, or navigate through structured aerial routes."
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
           }
         },
         {
-          "@type": "Question",
-          "name": "What is the price of Net Climbing in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The price of Net Climbing in India depends on overall dimensions, height, structural framework, netting material, hardware, foundation requirements, site conditions, transportation, and installation. Starline Adventures provides project-specific commercial quotations tailored to your site."
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/net-climbing.html#webpage",
+          "url": "https://starlineadventure.com/product/net-climbing.html",
+          "name": "Net Climbing Manufacturer in India | Design, Price & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures Net Climbing systems in India for adventure parks, resorts, schools and tourism projects. Get custom design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/net-climbing.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/net-climbing.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/net-climbing.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/net-climbing.html#service"
           }
         },
         {
-          "@type": "Question",
-          "name": "What is the cost of a commercial Net Climbing structure?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The cost of a commercial Net Climbing structure varies based on whether it is a standalone frame, an integrated adventure tower net, or part of a low rope course, as well as the chosen span and participant throughput."
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/net-climbing.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Net Climbing",
+              "item": "https://starlineadventure.com/product/net-climbing.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/net-climbing.html#service",
+          "name": "Net Climbing - Commercial Adventure Attraction",
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure Rides",
+          "description": "Starline Adventures manufactures Net Climbing systems in India for adventure parks, resorts, schools and tourism projects. Get custom design, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/net-climbing.jpeg",
+          "url": "https://starlineadventure.com/product/net-climbing.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/net-climbing.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "Can Net Climbing be customized according to the site?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures customizes Net Climbing structures according to your available land area, tower height, vertical or inclined angles, user age groups, and theme requirements."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What height can a Net Climbing structure be?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Net Climbing structures are customized based on the site and user profile, ranging from low-height beginner nets (8 to 12 ft) to high-altitude tower nets (20 to 40 ft+) configured with appropriate safety attachments."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What age group can use Net Climbing?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Net Climbing can be engineered for children (6 years & above), teenagers, and adults, with mesh spacing and inclination customized for each participant category."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline Adventures manufacture Net Climbing in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures manufactures commercial Net Climbing systems in India, handling steel fabrication, net rigging, hardware assembly, supply, and complete on-site installation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline provide Net Climbing installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures provides turnkey installation and commissioning support across all states in India, including site survey, structural erection, net tensioning, safety checks, and staff guidance."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can Net Climbing be integrated into a Rope Course?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Net Climbing is frequently integrated into low rope courses, high rope adventure courses, and multi-activity adventure towers as an ascent challenge or obstacle element."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What safety equipment is used for Net Climbing?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Depending on wall height and configuration, safety equipment includes full-body or sit harnesses, helmets, static safety ropes, steel wire backup cables, rated carabiners, and safety landing mats."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Where can Net Climbing be installed?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Net Climbing structures can be installed in commercial adventure parks, resorts, eco-tourism projects, agro-tourism farms, schools, nature camps, and outdoor recreation centers."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What information is required to get a Net Climbing quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "To receive a quotation, provide your property location, available ground dimensions, desired height, whether standalone or tower-mounted, target participant age group, and estimated project timeline."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/net-climbing.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is Net Climbing?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Net Climbing is an adventure activity utilizing tensioned cargo or rope netting mounted onto a structural frame or tower, allowing participants to climb upward, traverse horizontally, or navigate through structured aerial routes."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the price of Net Climbing in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The price of Net Climbing in India depends on overall dimensions, height, structural framework, netting material, hardware, foundation requirements, site conditions, transportation, and installation. Starline Adventures provides project-specific commercial quotations tailored to your site."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the cost of a commercial Net Climbing structure?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The cost of a commercial Net Climbing structure varies based on whether it is a standalone frame, an integrated adventure tower net, or part of a low rope course, as well as the chosen span and participant throughput."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Net Climbing be customized according to the site?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures customizes Net Climbing structures according to your available land area, tower height, vertical or inclined angles, user age groups, and theme requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What height can a Net Climbing structure be?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Net Climbing structures are customized based on the site and user profile, ranging from low-height beginner nets (8 to 12 ft) to high-altitude tower nets (20 to 40 ft+) configured with appropriate safety attachments."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What age group can use Net Climbing?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Net Climbing can be engineered for children (6 years & above), teenagers, and adults, with mesh spacing and inclination customized for each participant category."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures manufacture Net Climbing in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures manufactures commercial Net Climbing systems in India, handling steel fabrication, net rigging, hardware assembly, supply, and complete on-site installation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline provide Net Climbing installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures provides turnkey installation and commissioning support across all states in India, including site survey, structural erection, net tensioning, safety checks, and staff guidance."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Net Climbing be integrated into a Rope Course?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Net Climbing is frequently integrated into low rope courses, high rope adventure courses, and multi-activity adventure towers as an ascent challenge or obstacle element."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What safety equipment is used for Net Climbing?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Depending on wall height and configuration, safety equipment includes full-body or sit harnesses, helmets, static safety ropes, steel wire backup cables, rated carabiners, and safety landing mats."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Where can Net Climbing be installed?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Net Climbing structures can be installed in commercial adventure parks, resorts, eco-tourism projects, agro-tourism farms, schools, nature camps, and outdoor recreation centers."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What information is required to get a Net Climbing quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "To receive a quotation, provide your property location, available ground dimensions, desired height, whether standalone or tower-mounted, target participant age group, and estimated project timeline."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

@@ -42,162 +42,223 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
         },
         {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Equipment",
-          "item": "https://starlineadventure.com/products.html#equipment"
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/open-gym-equipment.html#webpage",
+          "url": "https://starlineadventure.com/product/open-gym-equipment.html",
+          "name": "Open Gym Equipment Manufacturer in India | Price, Design & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures Open Gym Equipment in India for parks, resorts, residential campuses and recreation projects. Get custom design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/equipment/Open%20Gym%20Equipment.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/open-gym-equipment.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/open-gym-equipment.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/open-gym-equipment.html#service"
+          }
         },
         {
-          "@type": "ListItem",
-          "position": 4,
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/open-gym-equipment.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Equipment",
+              "item": "https://starlineadventure.com/products.html#equipment"
+            },
+            {
+              "@type": "ListItem",
+              "position": 4,
+              "name": "Open Gym Equipment",
+              "item": "https://starlineadventure.com/product/open-gym-equipment.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/open-gym-equipment.html#service",
           "name": "Open Gym Equipment",
-          "item": "https://starlineadventure.com/product/open-gym-equipment.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Open Gym Equipment",
-      "description": "Starline Adventures manufactures Open Gym Equipment in India for parks, resorts, residential campuses and recreation projects. Get custom design, supply and installation.",
-      "image": "https://starlineadventure.com/images/equipment/Open%20Gym%20Equipment.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/open-gym-equipment.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Outdoor Fitness Equipment / Recreation Equipment",
-      "url": "https://starlineadventure.com/product/open-gym-equipment.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Is Starline Adventures an Open Gym Equipment manufacturer in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures manufactures, supplies and installs customized Open Gym Equipment setups for parks, resorts, residential campuses, recreation areas and other outdoor projects across India."
+          "serviceType": "Commercial Outdoor Fitness Equipment Manufacturing & Supply",
+          "category": "Outdoor Fitness Equipment / Recreation Equipment",
+          "description": "Starline Adventures manufactures Open Gym Equipment in India for parks, resorts, residential campuses and recreation projects. Get custom design, supply and installation.",
+          "image": "https://starlineadventure.com/images/equipment/Open%20Gym%20Equipment.jpeg",
+          "url": "https://starlineadventure.com/product/open-gym-equipment.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/open-gym-equipment.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "What equipment is available for an open gym?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current product range includes Air Walker, Chest Press, Lat Pull-Down, Shoulder Builder, Twister, Leg Press, Sit-up Bench and Cross Trainer."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can Open Gym Equipment be customized?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures can customize the equipment combination, layout, dimensions, color/finish and installation arrangement according to the project."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Where can Open Gym Equipment be installed?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Open Gym Equipment can be planned for public parks, resorts, residential campuses, recreation areas, tourism projects, adventure parks and other suitable outdoor spaces."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What material is used for Open Gym Equipment?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current specification uses heavy-gauge galvanized MS pipe with zinc primer, UV-resistant dual-layer powder coating and stainless steel fasteners."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How is Open Gym Equipment mounted?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current specification uses reinforced RCC pedestal/concrete footing ground anchoring. Final mounting requirements depend on the equipment and site conditions."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the price of Open Gym Equipment in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The price depends on the type and number of stations, materials, coating, mounting, customization, transportation and installation. Contact Starline Adventures for a project-specific quotation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline Adventures provide installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures provides supply and installation support across India."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What age group is Open Gym Equipment suitable for?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current product specification lists 12 years and above. Final operating guidance should be established according to the selected equipment and project requirements."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can an open gym be designed for a resort or residential campus?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures can develop customized equipment combinations and layouts for resorts, residential campuses and other outdoor recreation projects."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How can I get an Open Gym Equipment quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Customers can submit an enquiry through the website, call Starline Adventures or contact the company through WhatsApp with their project location, available area and required fitness stations."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/open-gym-equipment.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Is Starline Adventures an Open Gym Equipment manufacturer in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures manufactures, supplies and installs customized Open Gym Equipment setups for parks, resorts, residential campuses, recreation areas and other outdoor projects across India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What equipment is available for an open gym?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current product range includes Air Walker, Chest Press, Lat Pull-Down, Shoulder Builder, Twister, Leg Press, Sit-up Bench and Cross Trainer."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Open Gym Equipment be customized?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures can customize the equipment combination, layout, dimensions, color/finish and installation arrangement according to the project."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Where can Open Gym Equipment be installed?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Open Gym Equipment can be planned for public parks, resorts, residential campuses, recreation areas, tourism projects, adventure parks and other suitable outdoor spaces."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What material is used for Open Gym Equipment?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current specification uses heavy-gauge galvanized MS pipe with zinc primer, UV-resistant dual-layer powder coating and stainless steel fasteners."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How is Open Gym Equipment mounted?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current specification uses reinforced RCC pedestal/concrete footing ground anchoring. Final mounting requirements depend on the equipment and site conditions."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the price of Open Gym Equipment in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The price depends on the type and number of stations, materials, coating, mounting, customization, transportation and installation. Contact Starline Adventures for a project-specific quotation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures provide installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures provides supply and installation support across India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What age group is Open Gym Equipment suitable for?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current product specification lists 12 years and above. Final operating guidance should be established according to the selected equipment and project requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can an open gym be designed for a resort or residential campus?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures can develop customized equipment combinations and layouts for resorts, residential campuses and other outdoor recreation projects."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How can I get an Open Gym Equipment quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Customers can submit an enquiry through the website, call Starline Adventures or contact the company through WhatsApp with their project location, available area and required fitness stations."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

@@ -42,148 +42,209 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "4 in 1 Bungee Jumping",
-          "item": "https://starlineadventure.com/product/bungee-jumping.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "4 in 1 Bungee Jumping - Commercial Adventure Attraction",
-      "description": "Starline Adventures manufactures 4 in 1 Bungee Jumping systems in India for adventure parks, resorts and recreation projects. Get custom design, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/trampoline.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures Pvt Ltd"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/bungee-jumping.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure Rides",
-      "url": "https://starlineadventure.com/product/bungee-jumping.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "What is 4 in 1 Bungee Jumping?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "4 in 1 Bungee Jumping is a multi-station adventure attraction that allows four participants to bounce and perform aerial maneuvers on individual trampolines connected to motorized bungee suspension systems simultaneously."
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
           }
         },
         {
-          "@type": "Question",
-          "name": "What is the price of 4 in 1 Bungee Jumping in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The price of a 4 in 1 Bungee Jumping setup in India depends on the structural specifications, footprint, motor and winch configurations, site requirements, and installation location. Starline Adventures offers customized project-specific pricing based on your venue requirements."
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/bungee-jumping.html#webpage",
+          "url": "https://starlineadventure.com/product/bungee-jumping.html",
+          "name": "4 in 1 Bungee Jumping Manufacturer in India | Design & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures 4 in 1 Bungee Jumping systems in India for adventure parks, resorts and recreation projects. Get custom design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/trampoline.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/bungee-jumping.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/bungee-jumping.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/bungee-jumping.html#service"
           }
         },
         {
-          "@type": "Question",
-          "name": "How many people can use the system at one time?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "A standard 4 in 1 Bungee Jumping setup accommodates 4 participants simultaneously across four independent trampoline stations."
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/bungee-jumping.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "4 in 1 Bungee Jumping",
+              "item": "https://starlineadventure.com/product/bungee-jumping.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/bungee-jumping.html#service",
+          "name": "4 in 1 Bungee Jumping - Commercial Adventure Attraction",
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure Rides",
+          "description": "Starline Adventures manufactures 4 in 1 Bungee Jumping systems in India for adventure parks, resorts and recreation projects. Get custom design, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/trampoline.jpeg",
+          "url": "https://starlineadventure.com/product/bungee-jumping.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/bungee-jumping.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "What is the required installation area?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The standard installation footprint requires an area of approximately 35 ft x 35 ft with adequate vertical clearance for jumpers. Custom dimensions can be configured for specific indoor or outdoor layouts."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the maximum participant weight?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The standard maximum participant weight is 80 kg per jumper. Operating limits can be adjusted based on the bungee cord assembly and engineering design."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline Adventures manufacture 4 in 1 Bungee Jumping in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures manufactures 4 in 1 Bungee Jumping systems in India, handling structural steel fabrication, mechanical motor assembly, equipment supply, and complete installation across all states."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the 4 in 1 Bungee Jumping system be customized?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, the system can be customized in terms of frame dimensions, colors, indoor or outdoor setup configurations, and layout orientation to match your site conditions."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline provide installation across India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures provides complete installation and commissioning support across all states in India, including structural erection, mechanical assembly, operational testing, and operator guidance."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can 4 in 1 Bungee Jumping be installed indoors?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, 4 in 1 Bungee Jumping can be installed in indoor family entertainment centers, malls, and arenas, provided the facility meets the required ceiling height and floor footprint specifications."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What information is required to get a quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "To receive a detailed quotation, please share your site location, available floor or ground dimensions, ceiling height (for indoor setups), and timeline for installation."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/bungee-jumping.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is 4 in 1 Bungee Jumping?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "4 in 1 Bungee Jumping is a multi-station adventure attraction that allows four participants to bounce and perform aerial maneuvers on individual trampolines connected to motorized bungee suspension systems simultaneously."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the price of 4 in 1 Bungee Jumping in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The price of a 4 in 1 Bungee Jumping setup in India depends on the structural specifications, footprint, motor and winch configurations, site requirements, and installation location. Starline Adventures offers customized project-specific pricing based on your venue requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How many people can use the system at one time?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "A standard 4 in 1 Bungee Jumping setup accommodates 4 participants simultaneously across four independent trampoline stations."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the required installation area?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The standard installation footprint requires an area of approximately 35 ft x 35 ft with adequate vertical clearance for jumpers. Custom dimensions can be configured for specific indoor or outdoor layouts."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the maximum participant weight?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The standard maximum participant weight is 80 kg per jumper. Operating limits can be adjusted based on the bungee cord assembly and engineering design."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures manufacture 4 in 1 Bungee Jumping in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures manufactures 4 in 1 Bungee Jumping systems in India, handling structural steel fabrication, mechanical motor assembly, equipment supply, and complete installation across all states."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the 4 in 1 Bungee Jumping system be customized?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, the system can be customized in terms of frame dimensions, colors, indoor or outdoor setup configurations, and layout orientation to match your site conditions."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline provide installation across India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures provides complete installation and commissioning support across all states in India, including structural erection, mechanical assembly, operational testing, and operator guidance."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can 4 in 1 Bungee Jumping be installed indoors?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, 4 in 1 Bungee Jumping can be installed in indoor family entertainment centers, malls, and arenas, provided the facility meets the required ceiling height and floor footprint specifications."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What information is required to get a quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "To receive a detailed quotation, please share your site location, available floor or ground dimensions, ceiling height (for indoor setups), and timeline for installation."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

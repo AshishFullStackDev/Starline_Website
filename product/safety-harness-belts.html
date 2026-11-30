@@ -40,110 +40,171 @@
 
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
     {
-      "@type": "ListItem",
-      "position": 1,
-      "name": "Home",
-      "item": "https://starlineadventure.com/"
-    },
-    {
-      "@type": "ListItem",
-      "position": 2,
-      "name": "Products",
-      "item": "https://starlineadventure.com/products.html"
-    },
-    {
-      "@type": "ListItem",
-      "position": 3,
-      "name": "Safety Harness & Belts",
-      "item": "https://starlineadventure.com/product/safety-harness-belts.html"
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
+        },
+        {
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/safety-harness-belts.html#webpage",
+          "url": "https://starlineadventure.com/product/safety-harness-belts.html",
+          "name": "Safety Harness & Belts Manufacturer & Supplier in India | Starline Adventures",
+          "description": "Commercial EN 361 & EN 12277 safety harnesses and belts manufactured and supplied in India by Starline Adventures. 22 kN high-tenacity polyester webbing & alloy D-rings.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/equipment/Safety%20Harness%20%26%20Belts.jpg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/safety-harness-belts.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/safety-harness-belts.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/safety-harness-belts.html#service"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/safety-harness-belts.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Safety Harness & Belts",
+              "item": "https://starlineadventure.com/product/safety-harness-belts.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/safety-harness-belts.html#service",
+          "name": "Safety Harness & Belts - Commercial Adventure Equipment",
+          "serviceType": "Commercial Adventure Equipment Manufacturing & Supply",
+          "category": "Adventure Equipment",
+          "description": "Commercial EN 361 & EN 12277 safety harnesses and belts manufactured and supplied in India by Starline Adventures. 22 kN high-tenacity polyester webbing & alloy D-rings.",
+          "image": "https://starlineadventure.com/images/equipment/Safety%20Harness%20%26%20Belts.jpg",
+          "url": "https://starlineadventure.com/product/safety-harness-belts.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/safety-harness-belts.html#webpage"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/safety-harness-belts.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What types of adventure safety harnesses does Starline Adventures supply?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We supply Full-Body Adventure Harnesses, Sit/Seat Harnesses, Chest Harnesses, and Kids Harnesses designed specifically for commercial ziplines, climbing walls, giant swings, and aerial rope courses."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What safety standards and breaking strength do these harnesses meet?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Our commercial adventure harnesses meet CE / EN 361, EN 12277, and IS 3521 compliance standards and are rated to a 22 kN (2200 kg) minimum breaking strength."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What webbing and metal hardware materials are used?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Harnesses are stitched from 44mm/45mm high-tenacity abrasion-resistant polyester webbing and fitted with forged alloy steel dorsal and ventral attachment D-rings with corrosion-resistant finishes."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Are harnesses easy for operators to adjust across different guest sizes?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Rapid-adjust buckles and color-coded leg and waist loops allow instructors to fit adults and children quickly while performing clean visual safety checks."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can we order bulk replacement harness kits for an existing adventure park?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. We supply bulk commercial PPE sets across India with matched helmets, carabiners, and lanyards. Contact our Nagpur team at +91-94249-04000 for pricing."
+              }
+            }
+          ]
+        }
+      ]
     }
-  ]
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Product",
-  "name": "Safety Harness & Belts - Commercial Adventure Equipment",
-  "description": "Commercial EN 361 & EN 12277 safety harnesses and belts manufactured and supplied in India by Starline Adventures. 22 kN high-tenacity polyester webbing & alloy D-rings.",
-  "image": "https://starlineadventure.com/images/equipment/Safety%20Harness%20%26%20Belts.jpg",
-  "brand": {
-    "@type": "Brand",
-    "name": "Starline Adventures Pvt Ltd"
-  },
-  "manufacturer": {
-    "@type": "Organization",
-    "name": "Starline Adventures Pvt Ltd",
-    "url": "https://starlineadventure.com/",
-    "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-      "addressLocality": "Nagpur",
-      "addressRegion": "Maharashtra",
-      "postalCode": "441302",
-      "addressCountry": "IN"
-    }
-  },
-  "category": "Adventure Equipment",
-  "url": "https://starlineadventure.com/product/safety-harness-belts.html"
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What types of adventure safety harnesses does Starline Adventures supply?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "We supply Full-Body Adventure Harnesses, Sit/Seat Harnesses, Chest Harnesses, and Kids Harnesses designed specifically for commercial ziplines, climbing walls, giant swings, and aerial rope courses."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What safety standards and breaking strength do these harnesses meet?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Our commercial adventure harnesses meet CE / EN 361, EN 12277, and IS 3521 compliance standards and are rated to a 22 kN (2200 kg) minimum breaking strength."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What webbing and metal hardware materials are used?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Harnesses are stitched from 44mm/45mm high-tenacity abrasion-resistant polyester webbing and fitted with forged alloy steel dorsal and ventral attachment D-rings with corrosion-resistant finishes."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Are harnesses easy for operators to adjust across different guest sizes?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Rapid-adjust buckles and color-coded leg and waist loops allow instructors to fit adults and children quickly while performing clean visual safety checks."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Can we order bulk replacement harness kits for an existing adventure park?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. We supply bulk commercial PPE sets across India with matched helmets, carabiners, and lanyards. Contact our Nagpur team at +91-94249-04000 for pricing."
-      }
-    }
-  ]
-}
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

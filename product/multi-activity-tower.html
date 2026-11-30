@@ -42,164 +42,225 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Multi Activity Tower",
-          "item": "https://starlineadventure.com/product/multi-activity-tower.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Multi Activity Tower - Commercial Adventure Attraction",
-      "description": "Starline Adventures manufactures custom Multi Activity Towers in India with climbing, rappelling, zipline and rope activities. Get design, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/tower_square.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures Pvt Ltd"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/multi-activity-tower.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure Rides",
-      "url": "https://starlineadventure.com/product/multi-activity-tower.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "What is a Multi Activity Tower?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "A Multi Activity Tower is a multi-level adventure structure designed to accommodate several adventure activities within a single engineered tower. It helps adventure parks, resorts and tourism projects use vertical space efficiently while offering multiple activities from one central structure."
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
           }
         },
         {
-          "@type": "Question",
-          "name": "Does Starline Adventures manufacture Multi Activity Towers in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures manufactures custom Multi Activity Towers in India, handling structural lattice fabrication, multi-level platforms, activity rigging, and complete on-site installation across India."
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/multi-activity-tower.html#webpage",
+          "url": "https://starlineadventure.com/product/multi-activity-tower.html",
+          "name": "Multi Activity Tower Manufacturer in India | Design, Price & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures custom Multi Activity Towers in India with climbing, rappelling, zipline and rope activities. Get design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/tower_square.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/multi-activity-tower.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/multi-activity-tower.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/multi-activity-tower.html#service"
           }
         },
         {
-          "@type": "Question",
-          "name": "What activities can be integrated into a Multi Activity Tower?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "A single tower can integrate Wall Climbing, Rappelling, Zipline Takeoff, Net Climbing, Rope Course Elements, and Quick Jump freefall systems according to project design."
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/multi-activity-tower.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Multi Activity Tower",
+              "item": "https://starlineadventure.com/product/multi-activity-tower.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/multi-activity-tower.html#service",
+          "name": "Multi Activity Tower - Commercial Adventure Attraction",
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure Rides",
+          "description": "Starline Adventures manufactures custom Multi Activity Towers in India with climbing, rappelling, zipline and rope activities. Get design, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/tower_square.jpeg",
+          "url": "https://starlineadventure.com/product/multi-activity-tower.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/multi-activity-tower.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "How much does a Multi Activity Tower cost in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The price of a Multi Activity Tower in India depends on factors such as tower height, structural design, number of activity levels, number and type of activities, materials, safety systems, foundation requirements, installation location and project configuration. Starline Adventures provides project-specific quotations based on site dimensions and required activities."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the standard height of a Multi Activity Tower?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Starline Adventures currently presents Multi Activity Tower configurations in the range of approximately 35 ft to 60 ft, typically featuring 2 to 4 intermediate activity staging decks depending on the design."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the tower height be customized?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Tower height can be customized according to the activity combination, available site area, operating requirements and engineering design."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How many people can use a Multi Activity Tower at the same time?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Depending on the final configuration, a Multi Activity Tower can accommodate approximately 20 to 30 simultaneous participants across different climbing, rappelling, and staging stations."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can a Multi Activity Tower be installed at a resort?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Multi Activity Towers are ideal for destination resorts, nature camps, and tourism hubs where property owners wish to maximize adventure offerings within a compact land area."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can climbing and rappelling be integrated into the tower?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Artificial climbing walls with modular holds and dedicated rappelling stations with independent anchor points are frequently engineered on opposite faces of the tower."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can a zipline start from a Multi Activity Tower?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Multi Activity Towers commonly incorporate an elevated zipline takeoff deck serving as the departure terminal for single or parallel zipline lines."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline provide installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures provides turnkey installation and commissioning support across India, including foundation drawings, crane erection, cable rigging, safety system installation, and staff orientation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What information is required to prepare a quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "We generally require the available site dimensions, preferred activities, approximate tower height, expected user group, project location and any available site drawings or photographs. These details help us prepare a suitable concept and project quotation."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/multi-activity-tower.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is a Multi Activity Tower?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "A Multi Activity Tower is a multi-level adventure structure designed to accommodate several adventure activities within a single engineered tower. It helps adventure parks, resorts and tourism projects use vertical space efficiently while offering multiple activities from one central structure."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures manufacture Multi Activity Towers in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures manufactures custom Multi Activity Towers in India, handling structural lattice fabrication, multi-level platforms, activity rigging, and complete on-site installation across India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What activities can be integrated into a Multi Activity Tower?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "A single tower can integrate Wall Climbing, Rappelling, Zipline Takeoff, Net Climbing, Rope Course Elements, and Quick Jump freefall systems according to project design."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How much does a Multi Activity Tower cost in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The price of a Multi Activity Tower in India depends on factors such as tower height, structural design, number of activity levels, number and type of activities, materials, safety systems, foundation requirements, installation location and project configuration. Starline Adventures provides project-specific quotations based on site dimensions and required activities."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the standard height of a Multi Activity Tower?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Starline Adventures currently presents Multi Activity Tower configurations in the range of approximately 35 ft to 60 ft, typically featuring 2 to 4 intermediate activity staging decks depending on the design."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the tower height be customized?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Tower height can be customized according to the activity combination, available site area, operating requirements and engineering design."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How many people can use a Multi Activity Tower at the same time?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Depending on the final configuration, a Multi Activity Tower can accommodate approximately 20 to 30 simultaneous participants across different climbing, rappelling, and staging stations."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can a Multi Activity Tower be installed at a resort?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Multi Activity Towers are ideal for destination resorts, nature camps, and tourism hubs where property owners wish to maximize adventure offerings within a compact land area."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can climbing and rappelling be integrated into the tower?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Artificial climbing walls with modular holds and dedicated rappelling stations with independent anchor points are frequently engineered on opposite faces of the tower."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can a zipline start from a Multi Activity Tower?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Multi Activity Towers commonly incorporate an elevated zipline takeoff deck serving as the departure terminal for single or parallel zipline lines."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline provide installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures provides turnkey installation and commissioning support across India, including foundation drawings, crane erection, cable rigging, safety system installation, and staff orientation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What information is required to prepare a quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We generally require the available site dimensions, preferred activities, approximate tower height, expected user group, project location and any available site drawings or photographs. These details help us prepare a suitable concept and project quotation."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

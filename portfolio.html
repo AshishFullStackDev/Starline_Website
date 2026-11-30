@@ -46,29 +46,44 @@
             {
                 "@type": "Organization",
                 "@id": "https://starlineadventure.com/#organization",
-                "name": "STARLINE ADVENTURES PVT LTD",
+                "name": "Starline Adventures Pvt Ltd",
+                "alternateName": "Starline Adventures",
                 "url": "https://starlineadventure.com/",
-                "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
+                "logo": {
+                    "@type": "ImageObject",
+                    "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+                },
                 "telephone": "+91-94249-04000",
                 "email": "starlineadventure@gmail.com",
                 "address": {
                     "@type": "PostalAddress",
+                    "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
                     "addressLocality": "Nagpur",
                     "addressRegion": "Maharashtra",
                     "postalCode": "441302",
                     "addressCountry": "IN"
-                }
+                },
+                "sameAs": [
+                    "https://www.facebook.com/starlineadventures",
+                    "https://www.instagram.com/starlineadventures",
+                    "https://www.youtube.com/@starlineadventures",
+                    "https://www.linkedin.com/company/starlineadventures"
+                ]
             },
             {
                 "@type": "CollectionPage",
                 "@id": "https://starlineadventure.com/portfolio.html#webpage",
                 "url": "https://starlineadventure.com/portfolio.html",
-                "name": "Portfolio | Professional Adventure Equipment Projects | STARLINE ADVENTURES",
+                "name": "Adventure Ride Installation Projects | Starline Adventures",
                 "description": "Portfolio of completed adventure park, school, resort, hotel, open gym and training installations by Starline Adventures across India.",
+                "inLanguage": "en-IN",
                 "isPartOf": {
                     "@id": "https://starlineadventure.com/#website"
                 },
                 "about": {
+                    "@id": "https://starlineadventure.com/#organization"
+                },
+                "publisher": {
                     "@id": "https://starlineadventure.com/#organization"
                 },
                 "breadcrumb": {
@@ -82,7 +97,7 @@
                 "@type": "WebSite",
                 "@id": "https://starlineadventure.com/#website",
                 "url": "https://starlineadventure.com/",
-                "name": "STARLINE ADVENTURES PVT LTD",
+                "name": "Starline Adventures Pvt Ltd",
                 "publisher": {
                     "@id": "https://starlineadventure.com/#organization"
                 }
@@ -111,13 +126,13 @@
                 "name": "Completed Adventure Installation Projects",
                 "numberOfItems": 7,
                 "itemListElement": [
-                    { "@type": "ListItem", "position": 1, "item": { "@type": "CreativeWork", "name": "The Grand Machal Resorts", "locationCreated": "Indore, Madhya Pradesh" } },
-                    { "@type": "ListItem", "position": 2, "item": { "@type": "CreativeWork", "name": "Ikya Island Mussoorie", "locationCreated": "Mussoorie, Uttarakhand" } },
-                    { "@type": "ListItem", "position": 3, "item": { "@type": "CreativeWork", "name": "Forest Department", "locationCreated": "Khandwa, Madhya Pradesh" } },
-                    { "@type": "ListItem", "position": 4, "item": { "@type": "CreativeWork", "name": "Pench Tiger Reserve", "locationCreated": "Madhya Pradesh" } },
-                    { "@type": "ListItem", "position": 5, "item": { "@type": "CreativeWork", "name": "Devgad Zipline", "locationCreated": "Devgad, Maharashtra" } },
-                    { "@type": "ListItem", "position": 6, "item": { "@type": "CreativeWork", "name": "Maniratna Resort", "locationCreated": "Amravati, Maharashtra" } },
-                    { "@type": "ListItem", "position": 7, "item": { "@type": "CreativeWork", "name": "Srushti Farms", "locationCreated": "Nagpur, Maharashtra" } }
+                    { "@type": "ListItem", "position": 1, "item": { "@type": "CreativeWork", "name": "The Grand Machal Resorts", "locationCreated": { "@type": "Place", "name": "Indore, Madhya Pradesh" } } },
+                    { "@type": "ListItem", "position": 2, "item": { "@type": "CreativeWork", "name": "Ikya Island Mussoorie", "locationCreated": { "@type": "Place", "name": "Mussoorie, Uttarakhand" } } },
+                    { "@type": "ListItem", "position": 3, "item": { "@type": "CreativeWork", "name": "Forest Department", "locationCreated": { "@type": "Place", "name": "Khandwa, Madhya Pradesh" } } },
+                    { "@type": "ListItem", "position": 4, "item": { "@type": "CreativeWork", "name": "Pench Tiger Reserve", "locationCreated": { "@type": "Place", "name": "Madhya Pradesh" } } },
+                    { "@type": "ListItem", "position": 5, "item": { "@type": "CreativeWork", "name": "Devgad Zipline", "locationCreated": { "@type": "Place", "name": "Devgad, Maharashtra" } } },
+                    { "@type": "ListItem", "position": 6, "item": { "@type": "CreativeWork", "name": "Maniratna Resort", "locationCreated": { "@type": "Place", "name": "Amravati, Maharashtra" } } },
+                    { "@type": "ListItem", "position": 7, "item": { "@type": "CreativeWork", "name": "Srushti Farms", "locationCreated": { "@type": "Place", "name": "Nagpur, Maharashtra" } } }
                 ]
             }
         ]

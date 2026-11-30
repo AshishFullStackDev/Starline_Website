@@ -45,35 +45,80 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "ImageGallery",
-      "name": "Starline Adventures Project Installation Gallery",
-      "description": "Comprehensive gallery of adventure equipment installations, ziplines, high rope courses, and thrill attractions across India.",
-      "provider": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "telephone": "+91-94249-04000",
-        "email": "starlineadventure@gmail.com"
-      }
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Gallery",
-          "item": "https://starlineadventure.com/gallery.html"
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
+        },
+        {
+          "@type": "ImageGallery",
+          "@id": "https://starlineadventure.com/gallery.html#webpage",
+          "url": "https://starlineadventure.com/gallery.html",
+          "name": "Starline Adventures Project Installation Gallery",
+          "description": "Comprehensive gallery of adventure equipment installations, ziplines, high rope courses, and thrill attractions across India.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/gallery.html#breadcrumb"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/gallery.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Gallery",
+              "item": "https://starlineadventure.com/gallery.html"
+            }
+          ]
         }
       ]
     }

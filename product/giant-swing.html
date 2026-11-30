@@ -42,148 +42,209 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Giant Swing",
-          "item": "https://starlineadventure.com/product/giant-swing.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Giant Swing - Commercial Adventure Attraction",
-      "description": "Starline Adventures manufactures and installs Giant Swings in India for adventure parks, resorts and tourism projects. Get custom design, engineering, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/giant-swing.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures Pvt Ltd"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/giant-swing.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure Rides",
-      "url": "https://starlineadventure.com/product/giant-swing.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "What is a Giant Swing?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "A Giant Swing is an elevated pendulum thrill attraction where riders are secured in a harness system, winched to height, and released into a sweeping swinging arc over terrain."
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
           }
         },
         {
-          "@type": "Question",
-          "name": "What is the cost of a Giant Swing in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The cost of a Giant Swing in India depends on tower height, rider capacity, structural requirements, site terrain, foundation work, transportation, and installation. Starline Adventures provides customized project quotations based on your specific requirements."
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/giant-swing.html#webpage",
+          "url": "https://starlineadventure.com/product/giant-swing.html",
+          "name": "Giant Swing Manufacturer in India | Design, Installation & Supply | Starline Adventures",
+          "description": "Starline Adventures manufactures and installs Giant Swings in India for adventure parks, resorts and tourism projects. Get custom design, engineering, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/giant-swing.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/giant-swing.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/giant-swing.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/giant-swing.html#service"
           }
         },
         {
-          "@type": "Question",
-          "name": "What height options are available for a Giant Swing?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Typical tower height options include 40 ft, 50 ft, 60 ft, 70 ft, and up to 100 ft, depending on site conditions, topographical elevation, and project requirements."
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/giant-swing.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Giant Swing",
+              "item": "https://starlineadventure.com/product/giant-swing.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/giant-swing.html#service",
+          "name": "Giant Swing - Commercial Adventure Attraction",
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure Rides",
+          "description": "Starline Adventures manufactures and installs Giant Swings in India for adventure parks, resorts and tourism projects. Get custom design, engineering, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/giant-swing.jpeg",
+          "url": "https://starlineadventure.com/product/giant-swing.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/giant-swing.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "How many people can ride a Giant Swing at one time?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Standard commercial installations accommodate 2 to 4 riders simultaneously, providing high throughput for commercial adventure parks and resorts."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline Adventures manufacture Giant Swings in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures manufactures Giant Swings in India, handling structural steel fabrication, mechanical assembly, equipment supply, and complete installation across all states."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline provide Giant Swing installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures provides turnkey installation and commissioning support across India, including foundation guidance, structural erection, rigging assembly, operational testing, and operator guidance."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the Giant Swing be customized according to the site?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Giant Swing systems can be customized in terms of tower height, seat capacity, foundation design, and site orientation to suit flat ground, hillside terrain, or cliff edges."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What information is required to get a Giant Swing quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "To receive an accurate quotation, provide your site location, available land dimensions, topography (flat, slope, or cliff), desired tower height, and preferred rider capacity (2 to 4 seater)."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Where can Giant Swings be installed?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Giant Swings can be installed at adventure parks, theme parks, resorts, eco-tourism projects, hill stations, and commercial outdoor recreation centers with adequate spatial clearance."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What safety equipment is used in a Giant Swing?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Safety equipment includes multi-rider harness systems, high-strength alloy carabiners, primary and secondary safety attachments, galvanized wire ropes, mechanical quick-release locks, and electric winch emergency stop systems."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/giant-swing.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is a Giant Swing?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "A Giant Swing is an elevated pendulum thrill attraction where riders are secured in a harness system, winched to height, and released into a sweeping swinging arc over terrain."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the cost of a Giant Swing in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The cost of a Giant Swing in India depends on tower height, rider capacity, structural requirements, site terrain, foundation work, transportation, and installation. Starline Adventures provides customized project quotations based on your specific requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What height options are available for a Giant Swing?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Typical tower height options include 40 ft, 50 ft, 60 ft, 70 ft, and up to 100 ft, depending on site conditions, topographical elevation, and project requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How many people can ride a Giant Swing at one time?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Standard commercial installations accommodate 2 to 4 riders simultaneously, providing high throughput for commercial adventure parks and resorts."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures manufacture Giant Swings in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures manufactures Giant Swings in India, handling structural steel fabrication, mechanical assembly, equipment supply, and complete installation across all states."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline provide Giant Swing installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures provides turnkey installation and commissioning support across India, including foundation guidance, structural erection, rigging assembly, operational testing, and operator guidance."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the Giant Swing be customized according to the site?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Giant Swing systems can be customized in terms of tower height, seat capacity, foundation design, and site orientation to suit flat ground, hillside terrain, or cliff edges."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What information is required to get a Giant Swing quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "To receive an accurate quotation, provide your site location, available land dimensions, topography (flat, slope, or cliff), desired tower height, and preferred rider capacity (2 to 4 seater)."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Where can Giant Swings be installed?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Giant Swings can be installed at adventure parks, theme parks, resorts, eco-tourism projects, hill stations, and commercial outdoor recreation centers with adequate spatial clearance."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What safety equipment is used in a Giant Swing?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Safety equipment includes multi-rider harness systems, high-strength alloy carabiners, primary and secondary safety attachments, galvanized wire ropes, mechanical quick-release locks, and electric winch emergency stop systems."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

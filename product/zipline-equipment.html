@@ -40,110 +40,171 @@
 
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
     {
-      "@type": "ListItem",
-      "position": 1,
-      "name": "Home",
-      "item": "https://starlineadventure.com/"
-    },
-    {
-      "@type": "ListItem",
-      "position": 2,
-      "name": "Products",
-      "item": "https://starlineadventure.com/products.html"
-    },
-    {
-      "@type": "ListItem",
-      "position": 3,
-      "name": "Zipline Equipment",
-      "item": "https://starlineadventure.com/product/zipline-equipment.html"
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
+        },
+        {
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/zipline-equipment.html#webpage",
+          "url": "https://starlineadventure.com/product/zipline-equipment.html",
+          "name": "Zipline Equipment Manufacturer & Supplier in India | Starline Adventures",
+          "description": "CE EN 12278 & ACCT compliant zipline equipment: dual-sheave tandem trolleys, spring brakes, high-speed bearings & pulleys supplied across India by Starline Adventures.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/equipment/Zipline%20Equipment.webp"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/zipline-equipment.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/zipline-equipment.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/zipline-equipment.html#service"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/zipline-equipment.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Zipline Equipment",
+              "item": "https://starlineadventure.com/product/zipline-equipment.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/zipline-equipment.html#service",
+          "name": "Zipline Equipment - Commercial Adventure Equipment",
+          "serviceType": "Commercial Adventure Equipment Manufacturing & Supply",
+          "category": "Adventure Equipment",
+          "description": "CE EN 12278 & ACCT compliant zipline equipment: dual-sheave tandem trolleys, spring brakes, high-speed bearings & pulleys supplied across India by Starline Adventures.",
+          "image": "https://starlineadventure.com/images/equipment/Zipline%20Equipment.webp",
+          "url": "https://starlineadventure.com/product/zipline-equipment.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/zipline-equipment.html#webpage"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/zipline-equipment.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What wire rope sizes are Starline zipline trolleys compatible with?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Our commercial tandem trolleys accommodate 8mm to 16mm high-tensile galvanized and stainless steel wire ropes."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What speed and load ratings do the zipline trolleys support?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Precision sealed-bearing tandem trolleys are rated for flight speeds up to 100 km/h (28 m/s), with load-bearing components rated to 25 kN–40 kN minimum breaking strength."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What braking and deceleration equipment is included?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Packages include progressive compression spring brake buffers, impact brake catch blocks, and backup deceleration return arrangements suited to your slope speed."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Are these components compliant with international zipline standards?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Hardware complies with CE EN 12278 pulley standards and ACCT commercial zipline guidelines."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can we order spare zipline trolleys or spring brakes for an active park?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Replacement trolleys, spring stacks, and harnesses are stocked for quick dispatch from Nagpur across India."
+              }
+            }
+          ]
+        }
+      ]
     }
-  ]
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Product",
-  "name": "Zipline Equipment - Commercial Adventure Equipment",
-  "description": "CE EN 12278 & ACCT compliant zipline equipment: dual-sheave tandem trolleys, spring brakes, high-speed bearings & pulleys supplied across India by Starline Adventures.",
-  "image": "https://starlineadventure.com/images/equipment/Zipline%20Equipment.webp",
-  "brand": {
-    "@type": "Brand",
-    "name": "Starline Adventures Pvt Ltd"
-  },
-  "manufacturer": {
-    "@type": "Organization",
-    "name": "Starline Adventures Pvt Ltd",
-    "url": "https://starlineadventure.com/",
-    "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-      "addressLocality": "Nagpur",
-      "addressRegion": "Maharashtra",
-      "postalCode": "441302",
-      "addressCountry": "IN"
-    }
-  },
-  "category": "Adventure Equipment",
-  "url": "https://starlineadventure.com/product/zipline-equipment.html"
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What wire rope sizes are Starline zipline trolleys compatible with?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Our commercial tandem trolleys accommodate 8mm to 16mm high-tensile galvanized and stainless steel wire ropes."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What speed and load ratings do the zipline trolleys support?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Precision sealed-bearing tandem trolleys are rated for flight speeds up to 100 km/h (28 m/s), with load-bearing components rated to 25 kN–40 kN minimum breaking strength."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What braking and deceleration equipment is included?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Packages include progressive compression spring brake buffers, impact brake catch blocks, and backup deceleration return arrangements suited to your slope speed."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Are these components compliant with international zipline standards?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Hardware complies with CE EN 12278 pulley standards and ACCT commercial zipline guidelines."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Can we order spare zipline trolleys or spring brakes for an active park?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Replacement trolleys, spring stacks, and harnesses are stocked for quick dispatch from Nagpur across India."
-      }
-    }
-  ]
-}
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

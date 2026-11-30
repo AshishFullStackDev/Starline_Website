@@ -42,146 +42,207 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
         },
         {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Activities",
-          "item": "https://starlineadventure.com/products.html#activities"
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/360-degree-cycle.html#webpage",
+          "url": "https://starlineadventure.com/product/360-degree-cycle.html",
+          "name": "360 Degree Cycle Manufacturer in India | Price, Design & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures 360 Degree Cycle rides in India for adventure parks, resorts and tourism projects. Get custom design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/360_square.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/360-degree-cycle.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/360-degree-cycle.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/360-degree-cycle.html#service"
+          }
         },
         {
-          "@type": "ListItem",
-          "position": 4,
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/360-degree-cycle.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Activities",
+              "item": "https://starlineadventure.com/products.html#activities"
+            },
+            {
+              "@type": "ListItem",
+              "position": 4,
+              "name": "360 Degree Cycle",
+              "item": "https://starlineadventure.com/product/360-degree-cycle.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/360-degree-cycle.html#service",
           "name": "360 Degree Cycle",
-          "item": "https://starlineadventure.com/product/360-degree-cycle.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "360 Degree Cycle",
-      "description": "Starline Adventures manufactures 360 Degree Cycle rides in India for adventure parks, resorts and tourism projects. Get custom design, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/360_square.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/360-degree-cycle.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure Ride / Recreational Equipment",
-      "url": "https://starlineadventure.com/product/360-degree-cycle.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Is Starline Adventures a 360 Degree Cycle manufacturer in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures manufactures, supplies and installs 360 Degree Cycle rides for adventure parks, resorts, tourism and recreation projects across India."
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure Ride / Recreational Equipment",
+          "description": "Starline Adventures manufactures 360 Degree Cycle rides in India for adventure parks, resorts and tourism projects. Get custom design, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/360_square.jpeg",
+          "url": "https://starlineadventure.com/product/360-degree-cycle.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/360-degree-cycle.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "What is the maximum rider weight for the 360 Degree Cycle?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The currently published configuration supports riders up to 80 kg. Final specifications should be confirmed according to the selected configuration."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What age group can use a 360 Degree Cycle?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current published specification is 8 years to adults, subject to the applicable rider weight, operating instructions and project-specific safety requirements."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the size of a 360 Degree Cycle?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current published equipment dimensions are approximately 6 ft W × 10 ft L × 12 ft H. Actual installation clearance should be determined during project planning."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the 360 Degree Cycle be customized?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures can discuss customized dimensions, layout, finish and installation requirements based on the project."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the 360 Degree Cycle be installed indoors?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The current product specification supports indoor and outdoor adventure-zone installation, subject to suitable site conditions and installation requirements."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the price of a 360 Degree Cycle in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The price depends on configuration, materials, customization, transportation, installation and site requirements. Contact Starline Adventures for a project-specific quotation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline Adventures provide installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures provides supply and installation support across India, including equipment assembly and commissioning support."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How can I get a quotation for a 360 Degree Cycle?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Customers can contact Starline Adventures through the enquiry form, phone or WhatsApp to discuss their site and receive a customized quotation."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/360-degree-cycle.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Is Starline Adventures a 360 Degree Cycle manufacturer in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures manufactures, supplies and installs 360 Degree Cycle rides for adventure parks, resorts, tourism and recreation projects across India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the maximum rider weight for the 360 Degree Cycle?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The currently published configuration supports riders up to 80 kg. Final specifications should be confirmed according to the selected configuration."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What age group can use a 360 Degree Cycle?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current published specification is 8 years to adults, subject to the applicable rider weight, operating instructions and project-specific safety requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the size of a 360 Degree Cycle?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current published equipment dimensions are approximately 6 ft W × 10 ft L × 12 ft H. Actual installation clearance should be determined during project planning."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the 360 Degree Cycle be customized?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures can discuss customized dimensions, layout, finish and installation requirements based on the project."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the 360 Degree Cycle be installed indoors?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The current product specification supports indoor and outdoor adventure-zone installation, subject to suitable site conditions and installation requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the price of a 360 Degree Cycle in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The price depends on configuration, materials, customization, transportation, installation and site requirements. Contact Starline Adventures for a project-specific quotation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures provide installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures provides supply and installation support across India, including equipment assembly and commissioning support."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How can I get a quotation for a 360 Degree Cycle?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Customers can contact Starline Adventures through the enquiry form, phone or WhatsApp to discuss their site and receive a customized quotation."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

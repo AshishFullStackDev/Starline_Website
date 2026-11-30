@@ -42,164 +42,225 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Rope Course",
-          "item": "https://starlineadventure.com/product/rope-course.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Rope Course - Commercial Adventure Attraction",
-      "description": "Starline Adventures manufactures custom high and low Rope Courses in India for adventure parks, resorts, schools and tourism projects. Get design, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/rope_course_square.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures Pvt Ltd"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/rope-course.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure Rides",
-      "url": "https://starlineadventure.com/product/rope-course.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "What is a Rope Course?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "A rope course is an adventure activity consisting of a series of balance, climbing and obstacle elements connected through ropes, cables, platforms and safety systems. Rope courses can be designed as low rope courses close to the ground or elevated high rope courses for adventure parks and commercial recreation facilities."
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
           }
         },
         {
-          "@type": "Question",
-          "name": "Does Starline Adventures manufacture Rope Courses in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures manufactures custom high rope courses, low rope courses, and multi-level adventure obstacle courses in India, providing end-to-end design, fabrication, supply, and on-site installation."
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/rope-course.html#webpage",
+          "url": "https://starlineadventure.com/product/rope-course.html",
+          "name": "Rope Course Manufacturer in India | Design, Price & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures custom high and low Rope Courses in India for adventure parks, resorts, schools and tourism projects. Get design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/rope_course_square.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/rope-course.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/rope-course.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/rope-course.html#service"
           }
         },
         {
-          "@type": "Question",
-          "name": "What is the difference between a high rope course and a low rope course?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "High rope courses are elevated structures utilizing overhead safety lifelines, harnesses, and platforms for high-altitude challenges. Low rope courses are installed close to ground level, emphasizing team building, balance, and group communication without requiring elevated fall-arrest gear."
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/rope-course.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Rope Course",
+              "item": "https://starlineadventure.com/product/rope-course.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/rope-course.html#service",
+          "name": "Rope Course - Commercial Adventure Attraction",
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure Rides",
+          "description": "Starline Adventures manufactures custom high and low Rope Courses in India for adventure parks, resorts, schools and tourism projects. Get design, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/rope_course_square.jpeg",
+          "url": "https://starlineadventure.com/product/rope-course.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/rope-course.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "How much does a Rope Course cost in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The cost of a Rope Course in India depends on factors such as course height, total area, number of obstacles, number of levels, structural requirements, safety systems, materials, installation location and project configuration. Therefore, a fixed price cannot be specified without understanding the project requirements."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the Rope Course be customized according to my site area?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Every rope course can be customized in terms of layout dimensions, column heights, number of tiers, obstacle spacing, and footprint geometry to match your indoor or outdoor property area."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How many obstacles can be included in a Rope Course?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Rope courses typically range from 6 to 40+ obstacle elements distributed across single or multiple levels, depending on participant capacity, space availability, and budget."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can Starline manufacture multi-level Rope Courses?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. We engineer 2-tier and 3-tier multi-level rope course structures allowing simultaneous multi-user throughput across different difficulty tiers."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can Rope Courses be installed at resorts and adventure parks?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Commercial rope courses are widely installed at adventure parks, resorts, eco-tourism destinations, nature camps, and agro-tourism hubs as signature attractions."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline provide Rope Course installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures provides complete installation and commissioning services across all states in India, including foundation drawings, column erection, cable rigging, obstacle suspension, and operator orientation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can you provide a Rope Course design and quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Share your site dimensions, preferred course type, and project objectives, and our team will prepare a custom design proposal and itemized project quotation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What safety equipment is required for a Rope Course?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "High rope courses require full-body harnesses, safety helmets, rated carabiners/connectors, and continuous or dual-lanyard lifeline safety tracks. Low rope courses utilize ground landing mats, spotters, and helmets where appropriate."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What information is required to prepare a Rope Course quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "We generally require the available site dimensions, preferred course type, approximate height, target age group, required activities and project location. Photos, videos or a site layout can also help with preliminary planning."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/rope-course.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is a Rope Course?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "A rope course is an adventure activity consisting of a series of balance, climbing and obstacle elements connected through ropes, cables, platforms and safety systems. Rope courses can be designed as low rope courses close to the ground or elevated high rope courses for adventure parks and commercial recreation facilities."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures manufacture Rope Courses in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures manufactures custom high rope courses, low rope courses, and multi-level adventure obstacle courses in India, providing end-to-end design, fabrication, supply, and on-site installation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the difference between a high rope course and a low rope course?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "High rope courses are elevated structures utilizing overhead safety lifelines, harnesses, and platforms for high-altitude challenges. Low rope courses are installed close to ground level, emphasizing team building, balance, and group communication without requiring elevated fall-arrest gear."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How much does a Rope Course cost in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The cost of a Rope Course in India depends on factors such as course height, total area, number of obstacles, number of levels, structural requirements, safety systems, materials, installation location and project configuration. Therefore, a fixed price cannot be specified without understanding the project requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the Rope Course be customized according to my site area?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Every rope course can be customized in terms of layout dimensions, column heights, number of tiers, obstacle spacing, and footprint geometry to match your indoor or outdoor property area."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How many obstacles can be included in a Rope Course?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Rope courses typically range from 6 to 40+ obstacle elements distributed across single or multiple levels, depending on participant capacity, space availability, and budget."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Starline manufacture multi-level Rope Courses?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. We engineer 2-tier and 3-tier multi-level rope course structures allowing simultaneous multi-user throughput across different difficulty tiers."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Rope Courses be installed at resorts and adventure parks?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Commercial rope courses are widely installed at adventure parks, resorts, eco-tourism destinations, nature camps, and agro-tourism hubs as signature attractions."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline provide Rope Course installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures provides complete installation and commissioning services across all states in India, including foundation drawings, column erection, cable rigging, obstacle suspension, and operator orientation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can you provide a Rope Course design and quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Share your site dimensions, preferred course type, and project objectives, and our team will prepare a custom design proposal and itemized project quotation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What safety equipment is required for a Rope Course?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "High rope courses require full-body harnesses, safety helmets, rated carabiners/connectors, and continuous or dual-lanyard lifeline safety tracks. Low rope courses utilize ground landing mats, spotters, and helmets where appropriate."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What information is required to prepare a Rope Course quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We generally require the available site dimensions, preferred course type, approximate height, target age group, required activities and project location. Photos, videos or a site layout can also help with preliminary planning."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

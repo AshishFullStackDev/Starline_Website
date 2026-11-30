@@ -34,156 +34,217 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Sky Cycling",
-          "item": "https://starlineadventure.com/product/sky-cycling.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Sky Cycling - Commercial Adventure Attraction",
-      "description": "Starline Adventures manufactures Sky Cycling and Zip Bike rides in India for adventure parks, resorts and tourism projects. Get custom design, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/sky_cycle_square.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures Pvt Ltd"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/sky-cycling.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure Rides",
-      "url": "https://starlineadventure.com/product/sky-cycling.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "What is Sky Cycling?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Sky Cycling is an aerial adventure ride where participants pedal a specially adapted bicycle along high-tension cables suspended between structural towers or terminal platforms."
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
           }
         },
         {
-          "@type": "Question",
-          "name": "Is Sky Cycling also called Zip Bike or Sky Cycle?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Sky Cycling is commonly referred to as Zip Bike, Sky Cycle, or Aerial Cycling across commercial adventure parks and tourist destinations."
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/sky-cycling.html#webpage",
+          "url": "https://starlineadventure.com/product/sky-cycling.html",
+          "name": "Sky Cycling Manufacturer in India | Design, Installation & Supply | Starline Adventures",
+          "description": "Starline Adventures manufactures Sky Cycling and Zip Bike rides in India for adventure parks, resorts and tourism projects. Get custom design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/sky_cycle_square.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/sky-cycling.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/sky-cycling.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/sky-cycling.html#service"
           }
         },
         {
-          "@type": "Question",
-          "name": "What is the cost of Sky Cycling in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The cost of Sky Cycling in India depends on track length, number of lanes and cycles, tower height, terrain, foundation requirements, and installation location. Starline Adventures provides customized project quotations based on your specific site conditions."
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/sky-cycling.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Sky Cycling",
+              "item": "https://starlineadventure.com/product/sky-cycling.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/sky-cycling.html#service",
+          "name": "Sky Cycling - Commercial Adventure Attraction",
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure Rides",
+          "description": "Starline Adventures manufactures Sky Cycling and Zip Bike rides in India for adventure parks, resorts and tourism projects. Get custom design, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/sky_cycle_square.jpeg",
+          "url": "https://starlineadventure.com/product/sky-cycling.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/sky-cycling.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "What track length is required for Sky Cycling?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Track length typically ranges from 50 meters to over 200 meters, customizable based on the available property span, elevation, and facility layout."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the maximum rider weight for Sky Cycling?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The maximum recommended rider weight is 110 kg, configured with safety harnesses and counterbalanced bicycle stabilizers."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What age group can use Sky Cycling?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Sky Cycling is generally suitable for participants aged 10 years and above who can comfortably reach the bicycle pedals and fit securely in the safety harness."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline Adventures manufacture Sky Cycling in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures manufactures Sky Cycling and Zip Bike systems in India, handling structural steel fabrication, bicycle modifications, equipment supply, and complete site installation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline provide Sky Cycling installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures provides turnkey installation and commissioning support across all states in India, including foundation drawings, terminal tower erection, cable tensioning, and staff operational guidance."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can Sky Cycling be customized according to the site?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Sky Cycling systems can be customized with single-lane, dual-lane, or reciprocal two-way configurations to suit natural gradients, resort landscapes, or adventure park layouts."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What information is required to get a Sky Cycling quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "To receive a tailored quotation, share your site location, available span length, terrain conditions (flat, slope, or water crossing), and desired lane configuration (single or dual cycle)."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can Sky Cycling be installed at resorts and adventure parks?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Sky Cycling is widely installed at commercial adventure parks, destination resorts, hill stations, eco-tourism projects, and agro-tourism centers with suitable span clearance."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/sky-cycling.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is Sky Cycling?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Sky Cycling is an aerial adventure ride where participants pedal a specially adapted bicycle along high-tension cables suspended between structural towers or terminal platforms."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Is Sky Cycling also called Zip Bike or Sky Cycle?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Sky Cycling is commonly referred to as Zip Bike, Sky Cycle, or Aerial Cycling across commercial adventure parks and tourist destinations."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the cost of Sky Cycling in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The cost of Sky Cycling in India depends on track length, number of lanes and cycles, tower height, terrain, foundation requirements, and installation location. Starline Adventures provides customized project quotations based on your specific site conditions."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What track length is required for Sky Cycling?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Track length typically ranges from 50 meters to over 200 meters, customizable based on the available property span, elevation, and facility layout."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the maximum rider weight for Sky Cycling?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The maximum recommended rider weight is 110 kg, configured with safety harnesses and counterbalanced bicycle stabilizers."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What age group can use Sky Cycling?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Sky Cycling is generally suitable for participants aged 10 years and above who can comfortably reach the bicycle pedals and fit securely in the safety harness."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures manufacture Sky Cycling in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures manufactures Sky Cycling and Zip Bike systems in India, handling structural steel fabrication, bicycle modifications, equipment supply, and complete site installation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline provide Sky Cycling installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures provides turnkey installation and commissioning support across all states in India, including foundation drawings, terminal tower erection, cable tensioning, and staff operational guidance."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Sky Cycling be customized according to the site?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Sky Cycling systems can be customized with single-lane, dual-lane, or reciprocal two-way configurations to suit natural gradients, resort landscapes, or adventure park layouts."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What information is required to get a Sky Cycling quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "To receive a tailored quotation, share your site location, available span length, terrain conditions (flat, slope, or water crossing), and desired lane configuration (single or dual cycle)."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Sky Cycling be installed at resorts and adventure parks?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Sky Cycling is widely installed at commercial adventure parks, destination resorts, hill stations, eco-tourism projects, and agro-tourism centers with suitable span clearance."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

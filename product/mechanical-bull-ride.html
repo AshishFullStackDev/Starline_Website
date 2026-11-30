@@ -42,140 +42,201 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Mechanical Bull Ride",
-          "item": "https://starlineadventure.com/product/mechanical-bull-ride.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Mechanical Bull Ride - Commercial Rodeo Attraction",
-      "description": "Starline Adventures manufactures Mechanical Bull Rides in India for adventure parks, resorts, amusement and recreation projects. Get custom design, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/bull_ride.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures Pvt Ltd"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/mechanical-bull-ride.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure Rides",
-      "url": "https://starlineadventure.com/product/mechanical-bull-ride.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Is Starline Adventures a Mechanical Bull Ride manufacturer in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures manufactures, supplies and installs commercial Mechanical Bull Rides for adventure parks, resorts, tourism centers and amusement zones across India."
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
           }
         },
         {
-          "@type": "Question",
-          "name": "What is the maximum rider weight for the Mechanical Bull Ride?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The currently published configuration supports single riders weighing up to 90–100 kg, designed for 1 rider at a time under operator supervision."
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/mechanical-bull-ride.html#webpage",
+          "url": "https://starlineadventure.com/product/mechanical-bull-ride.html",
+          "name": "Mechanical Bull Ride Manufacturer in India | Price, Design & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures Mechanical Bull Rides in India for adventure parks, resorts, amusement and recreation projects. Get custom design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/bull_ride.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/mechanical-bull-ride.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/mechanical-bull-ride.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/mechanical-bull-ride.html#service"
           }
         },
         {
-          "@type": "Question",
-          "name": "What age group can use a Mechanical Bull Ride?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The recommended age group is 7 years and above, subject to rider height, physical readiness and park operational guidelines."
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/mechanical-bull-ride.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Mechanical Bull Ride",
+              "item": "https://starlineadventure.com/product/mechanical-bull-ride.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/mechanical-bull-ride.html#service",
+          "name": "Mechanical Bull Ride - Commercial Rodeo Attraction",
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure Rides",
+          "description": "Starline Adventures manufactures Mechanical Bull Rides in India for adventure parks, resorts, amusement and recreation projects. Get custom design, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/bull_ride.jpeg",
+          "url": "https://starlineadventure.com/product/mechanical-bull-ride.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/mechanical-bull-ride.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "What are the dimensions and space requirements for a Mechanical Bull Ride?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The standard equipment features a 16 ft diameter inflatable cushion ring with a 2 ft height. Overall space planning should include safe operating clearances, operator console placement, and visitor waiting areas."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the Mechanical Bull Ride be installed indoors and outdoors?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. The Mechanical Bull Ride is suitable for both indoor entertainment centers and outdoor adventure parks, provided there is adequate floor space, ceiling clearance, and a stable power supply."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What safety features are included with the bull ride?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Key safety features include a 460 GSM commercial inflatable landing mattress, padded bull body, secure saddle with leather grab handle, operator-controlled variable speed settings, and an emergency stop system."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How much does a Mechanical Bull Ride cost in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The price depends on the mechanical drive system, motor and gearbox specifications, inflatable mattress design and material GSM, air blower, control console features, transportation, and installation requirements. Contact Starline Adventures for a tailored project quotation."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline Adventures provide on-site installation and operator guidance?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures provides complete on-site assembly, mechanical setup, air blower installation, system testing, commissioning, and operational guidance for venue staff across India."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What information is required to get a Mechanical Bull Ride quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "We generally require the project location, available installation space (indoor or outdoor), expected visitor throughput, site power availability, and intended timeline to prepare a customized quotation."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/mechanical-bull-ride.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Is Starline Adventures a Mechanical Bull Ride manufacturer in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures manufactures, supplies and installs commercial Mechanical Bull Rides for adventure parks, resorts, tourism centers and amusement zones across India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the maximum rider weight for the Mechanical Bull Ride?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The currently published configuration supports single riders weighing up to 90–100 kg, designed for 1 rider at a time under operator supervision."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What age group can use a Mechanical Bull Ride?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The recommended age group is 7 years and above, subject to rider height, physical readiness and park operational guidelines."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What are the dimensions and space requirements for a Mechanical Bull Ride?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The standard equipment features a 16 ft diameter inflatable cushion ring with a 2 ft height. Overall space planning should include safe operating clearances, operator console placement, and visitor waiting areas."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the Mechanical Bull Ride be installed indoors and outdoors?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. The Mechanical Bull Ride is suitable for both indoor entertainment centers and outdoor adventure parks, provided there is adequate floor space, ceiling clearance, and a stable power supply."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What safety features are included with the bull ride?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Key safety features include a 460 GSM commercial inflatable landing mattress, padded bull body, secure saddle with leather grab handle, operator-controlled variable speed settings, and an emergency stop system."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How much does a Mechanical Bull Ride cost in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The price depends on the mechanical drive system, motor and gearbox specifications, inflatable mattress design and material GSM, air blower, control console features, transportation, and installation requirements. Contact Starline Adventures for a tailored project quotation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures provide on-site installation and operator guidance?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures provides complete on-site assembly, mechanical setup, air blower installation, system testing, commissioning, and operational guidance for venue staff across India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What information is required to get a Mechanical Bull Ride quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We generally require the project location, available installation space (indoor or outdoor), expected visitor throughput, site power availability, and intended timeline to prepare a customized quotation."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

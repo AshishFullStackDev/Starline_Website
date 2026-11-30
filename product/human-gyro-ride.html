@@ -42,164 +42,225 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Human Gyro Ride",
-          "item": "https://starlineadventure.com/product/human-gyro-ride.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Human Gyro Ride - Commercial 360 Degree Adventure Attraction",
-      "description": "Starline Adventures manufactures Human Gyro rides in India for adventure parks, resorts and recreation projects. Get custom 360° ride design, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/gyro_square.jpeg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures Pvt Ltd"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/human-gyro-ride.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure Rides",
-      "url": "https://starlineadventure.com/product/human-gyro-ride.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "What is a Human Gyro Ride?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "A Human Gyro is a rotating adventure ride where riders are secured inside concentric mechanical rings. Depending on configuration and control settings, it produces multi-axis and 360-degree rotational motions, creating a simulated gravity-defying aerospace sensation."
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
           }
         },
         {
-          "@type": "Question",
-          "name": "Does Starline Adventures manufacture Human Gyro rides in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures manufactures custom Human Gyro rides in India from our dedicated fabrication facility in Nagpur, Maharashtra, providing engineering, supply, installation and maintenance support pan-India."
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/human-gyro-ride.html#webpage",
+          "url": "https://starlineadventure.com/product/human-gyro-ride.html",
+          "name": "Human Gyro Manufacturer in India | Price, Design & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures Human Gyro rides in India for adventure parks, resorts and recreation projects. Get custom 360° ride design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/gyro_square.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/human-gyro-ride.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/human-gyro-ride.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/human-gyro-ride.html#service"
           }
         },
         {
-          "@type": "Question",
-          "name": "How much does a Human Gyro Ride cost in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The price of a Human Gyro Ride in India depends on factors such as rider capacity (2-seater, 4-seater, or 6-seater), mechanical configuration, motor and gearbox system, structural size, control system, finishing and installation requirements. Starline Adventures provides project-specific quotations based on your project parameters."
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/human-gyro-ride.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Human Gyro Ride",
+              "item": "https://starlineadventure.com/product/human-gyro-ride.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/human-gyro-ride.html#service",
+          "name": "Human Gyro Ride - Commercial 360 Degree Adventure Attraction",
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure Rides",
+          "description": "Starline Adventures manufactures Human Gyro rides in India for adventure parks, resorts and recreation projects. Get custom 360° ride design, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/gyro_square.jpeg",
+          "url": "https://starlineadventure.com/product/human-gyro-ride.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/human-gyro-ride.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "How many people can ride a Human Gyro?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Starline Adventures offers multiple rider configurations, including 2-seater, 4-seater, and 6-seater models, as well as customized configurations developed according to client capacity requirements."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the age requirement for a Human Gyro?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The recommended age group for the Human Gyro ride is typically 8 years and above, subject to height, harness fit, and park operating rules."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the size of a Human Gyro Ride?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The standard Human Gyro configuration has an approximate footprint of 8 ft × 15 ft. Custom structural footprints and operator boundaries can be planned based on selected seating capacity and site dimensions."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Is the Human Gyro suitable for indoor and outdoor installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, the Human Gyro ride can be installed in both indoor entertainment centers and outdoor adventure parks. Outdoor units receive protective weather-resistant PU or powder-coat finishes, while indoor units require adequate ceiling clearance."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the Human Gyro seating capacity be customized?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, seating configurations can be tailored to meet your desired guest throughput, ranging from compact 2-seater models to higher-capacity 4-seater and 6-seater arrangements."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline provide Human Gyro installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures provides complete on-site installation, mechanical assembly, electrical setup, system testing, commissioning, and operator orientation across all states in India."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What motor and gearbox are used in the Human Gyro?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The system utilizes a 3HP heavy-duty gearbox paired with an industrial electric motor and variable operator control panel configured to drive rotational motion smoothly."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can Human Gyro be installed at an adventure park or resort?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Human Gyro rides are highly popular as standalone attractions or key elements within comprehensive adventure zones at commercial adventure parks, destination resorts, agro-tourism centers, and family amusement parks."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What information is required to get a Human Gyro quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "We generally require the preferred seating capacity, available installation area, project location, indoor/outdoor requirement and intended application. Site photographs or drawings can also help us prepare a suitable configuration and quotation."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/human-gyro-ride.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is a Human Gyro Ride?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "A Human Gyro is a rotating adventure ride where riders are secured inside concentric mechanical rings. Depending on configuration and control settings, it produces multi-axis and 360-degree rotational motions, creating a simulated gravity-defying aerospace sensation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures manufacture Human Gyro rides in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures manufactures custom Human Gyro rides in India from our dedicated fabrication facility in Nagpur, Maharashtra, providing engineering, supply, installation and maintenance support pan-India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How much does a Human Gyro Ride cost in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The price of a Human Gyro Ride in India depends on factors such as rider capacity (2-seater, 4-seater, or 6-seater), mechanical configuration, motor and gearbox system, structural size, control system, finishing and installation requirements. Starline Adventures provides project-specific quotations based on your project parameters."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How many people can ride a Human Gyro?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Starline Adventures offers multiple rider configurations, including 2-seater, 4-seater, and 6-seater models, as well as customized configurations developed according to client capacity requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the age requirement for a Human Gyro?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The recommended age group for the Human Gyro ride is typically 8 years and above, subject to height, harness fit, and park operating rules."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the size of a Human Gyro Ride?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The standard Human Gyro configuration has an approximate footprint of 8 ft × 15 ft. Custom structural footprints and operator boundaries can be planned based on selected seating capacity and site dimensions."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Is the Human Gyro suitable for indoor and outdoor installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, the Human Gyro ride can be installed in both indoor entertainment centers and outdoor adventure parks. Outdoor units receive protective weather-resistant PU or powder-coat finishes, while indoor units require adequate ceiling clearance."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the Human Gyro seating capacity be customized?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, seating configurations can be tailored to meet your desired guest throughput, ranging from compact 2-seater models to higher-capacity 4-seater and 6-seater arrangements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline provide Human Gyro installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures provides complete on-site installation, mechanical assembly, electrical setup, system testing, commissioning, and operator orientation across all states in India."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What motor and gearbox are used in the Human Gyro?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The system utilizes a 3HP heavy-duty gearbox paired with an industrial electric motor and variable operator control panel configured to drive rotational motion smoothly."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Human Gyro be installed at an adventure park or resort?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Human Gyro rides are highly popular as standalone attractions or key elements within comprehensive adventure zones at commercial adventure parks, destination resorts, agro-tourism centers, and family amusement parks."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What information is required to get a Human Gyro quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We generally require the preferred seating capacity, available installation area, project location, indoor/outdoor requirement and intended application. Site photographs or drawings can also help us prepare a suitable configuration and quotation."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

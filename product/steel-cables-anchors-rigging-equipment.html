@@ -40,110 +40,171 @@
 
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
     {
-      "@type": "ListItem",
-      "position": 1,
-      "name": "Home",
-      "item": "https://starlineadventure.com/"
-    },
-    {
-      "@type": "ListItem",
-      "position": 2,
-      "name": "Products",
-      "item": "https://starlineadventure.com/products.html"
-    },
-    {
-      "@type": "ListItem",
-      "position": 3,
-      "name": "Steel Cables, Anchors & Rigging Equipment",
-      "item": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html"
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
+        },
+        {
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html#webpage",
+          "url": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html",
+          "name": "Steel Cables, Anchors & Rigging Equipment Supplier in India | Starline Adventures",
+          "description": "IS 2266 high-tensile 1770/1960 N/mm² IWRC galvanized wire ropes, drop-forged turnbuckles, Tiger clamps, M12–M30 epoxy studs & ground anchors by Starline.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/equipment/Steel%20Cables%2C%20Anchors%20%26%20Rigging%20Equipment.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html#service"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Steel Cables, Anchors & Rigging Equipment",
+              "item": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html#service",
+          "name": "Steel Cables, Anchors & Rigging Equipment - Commercial Adventure Equipment",
+          "serviceType": "Commercial Adventure Equipment Manufacturing & Supply",
+          "category": "Adventure Equipment",
+          "description": "IS 2266 high-tensile 1770/1960 N/mm² IWRC galvanized wire ropes, drop-forged turnbuckles, Tiger clamps, M12–M30 epoxy studs & ground anchors by Starline.",
+          "image": "https://starlineadventure.com/images/equipment/Steel%20Cables%2C%20Anchors%20%26%20Rigging%20Equipment.jpeg",
+          "url": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html#webpage"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What wire rope specifications and diameters do you supply?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We supply 8mm to 24mm 6x19 and 6x36 IWRC (Independent Wire Rope Core) hot-dip galvanized wire ropes rated at 1770/1960 N/mm² tensile grade complying with IS 2266 / ISO 2408."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Which rigging hardware accessories are included for termination and tensioning?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We supply drop-forged Jaw & Eye and Jaw & Jaw turnbuckles, Tiger wire rope U-clamps, heavy thimbles, and bow shackles with ASTM A153 galvanizing."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What anchoring solutions do you provide for concrete and natural rock vs soil?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "For rock and RCC concrete blocks we supply M12–M30 pure epoxy chemical injection studs and expansion wedge anchors; for soil slopes we supply helical screw and duckbill earth anchors (1.5m–4.5m depth)."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can wire ropes be ordered in custom lengths for specific zipline or bridge spans?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Provide your exact span plus dead-man anchor allowance and we cut and coil matched lengths ready for rigging."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Do you assist with on-site cable stringing and tensioning?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Our experienced rigging technicians handle tower installation, anchor setting, cable tensioning, and load testing across India."
+              }
+            }
+          ]
+        }
+      ]
     }
-  ]
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Product",
-  "name": "Steel Cables, Anchors & Rigging Equipment - Commercial Adventure Equipment",
-  "description": "IS 2266 high-tensile 1770/1960 N/mm² IWRC galvanized wire ropes, drop-forged turnbuckles, Tiger clamps, M12–M30 epoxy studs & ground anchors by Starline.",
-  "image": "https://starlineadventure.com/images/equipment/Steel%20Cables%2C%20Anchors%20%26%20Rigging%20Equipment.jpeg",
-  "brand": {
-    "@type": "Brand",
-    "name": "Starline Adventures Pvt Ltd"
-  },
-  "manufacturer": {
-    "@type": "Organization",
-    "name": "Starline Adventures Pvt Ltd",
-    "url": "https://starlineadventure.com/",
-    "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-      "addressLocality": "Nagpur",
-      "addressRegion": "Maharashtra",
-      "postalCode": "441302",
-      "addressCountry": "IN"
-    }
-  },
-  "category": "Adventure Equipment",
-  "url": "https://starlineadventure.com/product/steel-cables-anchors-rigging-equipment.html"
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What wire rope specifications and diameters do you supply?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "We supply 8mm to 24mm 6x19 and 6x36 IWRC (Independent Wire Rope Core) hot-dip galvanized wire ropes rated at 1770/1960 N/mm² tensile grade complying with IS 2266 / ISO 2408."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Which rigging hardware accessories are included for termination and tensioning?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "We supply drop-forged Jaw & Eye and Jaw & Jaw turnbuckles, Tiger wire rope U-clamps, heavy thimbles, and bow shackles with ASTM A153 galvanizing."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What anchoring solutions do you provide for concrete and natural rock vs soil?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "For rock and RCC concrete blocks we supply M12–M30 pure epoxy chemical injection studs and expansion wedge anchors; for soil slopes we supply helical screw and duckbill earth anchors (1.5m–4.5m depth)."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Can wire ropes be ordered in custom lengths for specific zipline or bridge spans?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Provide your exact span plus dead-man anchor allowance and we cut and coil matched lengths ready for rigging."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Do you assist with on-site cable stringing and tensioning?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Our experienced rigging technicians handle tower installation, anchor setting, cable tensioning, and load testing across India."
-      }
-    }
-  ]
-}
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

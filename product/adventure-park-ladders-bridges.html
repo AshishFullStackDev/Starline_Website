@@ -40,110 +40,171 @@
 
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
     {
-      "@type": "ListItem",
-      "position": 1,
-      "name": "Home",
-      "item": "https://starlineadventure.com/"
-    },
-    {
-      "@type": "ListItem",
-      "position": 2,
-      "name": "Products",
-      "item": "https://starlineadventure.com/products.html"
-    },
-    {
-      "@type": "ListItem",
-      "position": 3,
-      "name": "Adventure Park Ladders & Bridges",
-      "item": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html"
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          }
+        },
+        {
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html#webpage",
+          "url": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html",
+          "name": "Adventure Park Ladders & Bridges Manufacturer in India | Starline Adventures",
+          "description": "Commercial overhead monkey bars, wave ladders, flexible timber-rung rope ladders & 10m–150m+ pedestrian suspension bridges manufactured by Starline Adventures.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/equipment/Adventure%20Park%20Ladders%20%26%20Bridges.jpeg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html#service"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Adventure Park Ladders & Bridges",
+              "item": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html#service",
+          "name": "Adventure Park Ladders & Bridges - Commercial Adventure Equipment",
+          "serviceType": "Commercial Adventure Equipment Manufacturing & Supply",
+          "category": "Adventure Equipment",
+          "description": "Commercial overhead monkey bars, wave ladders, flexible timber-rung rope ladders & 10m–150m+ pedestrian suspension bridges manufactured by Starline Adventures.",
+          "image": "https://starlineadventure.com/images/equipment/Adventure%20Park%20Ladders%20%26%20Bridges.jpeg",
+          "url": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html#webpage"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What types of ladders and monkey bar rigs do you manufacture?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We manufacture Horizontal Monkey Bars, Wave Ladders, Parallel Dip Bars, Multi-Height Pull-Up Stations, and flexible synthetic-rope ladders with 40mm hardwood or fluted aluminium rungs."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What span lengths and load capacities do your modular pedestrian bridges support?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Suspension bridge assemblies are engineered from 10m up to 150m+ spans with live load capacities of 400–500 kg/m²."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What grip and weather finish do the steel bars feature?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Bars are fabricated from 32mm–48mm heavy-gauge galvanized steel tubing coated with textured exterior-grade powder coat for grip and rust resistance."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How much dynamic user weight are the overhead fitness bars tested for?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Overhead climbing ladders and fitness bars are tested for dynamic user loads up to 250 kg."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can you supply customized bridge widths or ladder heights for an existing tower?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Share your clear height or span width and we will fabricate exact matching assemblies with mounting shackles and turnbuckles."
+              }
+            }
+          ]
+        }
+      ]
     }
-  ]
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Product",
-  "name": "Adventure Park Ladders & Bridges - Commercial Adventure Equipment",
-  "description": "Commercial overhead monkey bars, wave ladders, flexible timber-rung rope ladders & 10m–150m+ pedestrian suspension bridges manufactured by Starline Adventures.",
-  "image": "https://starlineadventure.com/images/equipment/Adventure%20Park%20Ladders%20%26%20Bridges.jpeg",
-  "brand": {
-    "@type": "Brand",
-    "name": "Starline Adventures Pvt Ltd"
-  },
-  "manufacturer": {
-    "@type": "Organization",
-    "name": "Starline Adventures Pvt Ltd",
-    "url": "https://starlineadventure.com/",
-    "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-      "addressLocality": "Nagpur",
-      "addressRegion": "Maharashtra",
-      "postalCode": "441302",
-      "addressCountry": "IN"
-    }
-  },
-  "category": "Adventure Equipment",
-  "url": "https://starlineadventure.com/product/adventure-park-ladders-bridges.html"
-}
-    </script>
-    <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What types of ladders and monkey bar rigs do you manufacture?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "We manufacture Horizontal Monkey Bars, Wave Ladders, Parallel Dip Bars, Multi-Height Pull-Up Stations, and flexible synthetic-rope ladders with 40mm hardwood or fluted aluminium rungs."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What span lengths and load capacities do your modular pedestrian bridges support?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Suspension bridge assemblies are engineered from 10m up to 150m+ spans with live load capacities of 400–500 kg/m²."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What grip and weather finish do the steel bars feature?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Bars are fabricated from 32mm–48mm heavy-gauge galvanized steel tubing coated with textured exterior-grade powder coat for grip and rust resistance."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How much dynamic user weight are the overhead fitness bars tested for?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Overhead climbing ladders and fitness bars are tested for dynamic user loads up to 250 kg."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Can you supply customized bridge widths or ladder heights for an existing tower?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Share your clear height or span width and we will fabricate exact matching assemblies with mounting shackles and turnbuckles."
-      }
-    }
-  ]
-}
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

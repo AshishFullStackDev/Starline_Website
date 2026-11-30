@@ -34,164 +34,225 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "itemListElement": [
+      "@graph": [
         {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://starlineadventure.com/"
+          "@type": "Organization",
+          "@id": "https://starlineadventure.com/#organization",
+          "name": "Starline Adventures Pvt Ltd",
+          "alternateName": "Starline Adventures",
+          "url": "https://starlineadventure.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+          },
+          "telephone": "+91-94249-04000",
+          "email": "starlineadventure@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
+            "addressLocality": "Nagpur",
+            "addressRegion": "Maharashtra",
+            "postalCode": "441302",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.facebook.com/starlineadventures",
+            "https://www.instagram.com/starlineadventures",
+            "https://www.youtube.com/@starlineadventures",
+            "https://www.linkedin.com/company/starlineadventures"
+          ]
         },
         {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Products",
-          "item": "https://starlineadventure.com/products.html"
-        },
-        {
-          "@type": "ListItem",
-          "position": 3,
-          "name": "Suspension Bridge",
-          "item": "https://starlineadventure.com/product/suspension-bridge.html"
-        }
-      ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      "name": "Suspension Bridge - Commercial Adventure Attraction",
-      "description": "Starline Adventures manufactures custom Suspension Bridges in India for adventure parks, resorts, eco-tourism and nature projects. Get design, supply and installation.",
-      "image": "https://starlineadventure.com/images/activities/suspension_bridge.jpg",
-      "brand": {
-        "@type": "Brand",
-        "name": "Starline Adventures Pvt Ltd"
-      },
-      "manufacturer": {
-        "@type": "Organization",
-        "name": "Starline Adventures Pvt Ltd",
-        "url": "https://starlineadventure.com/product/suspension-bridge.html",
-        "logo": "https://starlineadventure.com/images/logo/logo.jpeg",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Opposite Government Guest House, Saraswati Nagar, Laxmi Nagar",
-          "addressLocality": "Nagpur",
-          "addressRegion": "Maharashtra",
-          "postalCode": "441302",
-          "addressCountry": "IN"
-        }
-      },
-      "category": "Adventure Rides",
-      "url": "https://starlineadventure.com/product/suspension-bridge.html"
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "What is a Suspension Bridge?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "A Suspension Bridge is a pedestrian bridge supported by suspension cables, ropes or other structural systems, with a walkway designed for people to cross between two points. Adventure and tourism Suspension Bridges can be developed across streams, valleys, landscaped areas, forest trails and other suitable locations. The structural configuration, walkway material, support system and safety features depend on the site and approved engineering design."
+          "@type": "WebSite",
+          "@id": "https://starlineadventure.com/#website",
+          "url": "https://starlineadventure.com/",
+          "name": "Starline Adventures Pvt Ltd",
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
           }
         },
         {
-          "@type": "Question",
-          "name": "Does Starline Adventures manufacture Suspension Bridges in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, Starline Adventures is a Suspension Bridge manufacturer based in India. We design, fabricate, supply and install custom pedestrian suspension bridges, rope bridges and walkway crossings for clients nationwide."
+          "@type": "WebPage",
+          "@id": "https://starlineadventure.com/product/suspension-bridge.html#webpage",
+          "url": "https://starlineadventure.com/product/suspension-bridge.html",
+          "name": "Suspension Bridge Manufacturer in India | Design, Price & Installation | Starline Adventures",
+          "description": "Starline Adventures manufactures custom Suspension Bridges in India for adventure parks, resorts, eco-tourism and nature projects. Get design, supply and installation.",
+          "inLanguage": "en-IN",
+          "isPartOf": {
+            "@id": "https://starlineadventure.com/#website"
+          },
+          "publisher": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "primaryImageOfPage": {
+            "@type": "ImageObject",
+            "url": "https://starlineadventure.com/images/activities/suspension_bridge.jpg"
+          },
+          "breadcrumb": {
+            "@id": "https://starlineadventure.com/product/suspension-bridge.html#breadcrumb"
+          },
+          "about": {
+            "@id": "https://starlineadventure.com/product/suspension-bridge.html#service"
+          },
+          "mainEntity": {
+            "@id": "https://starlineadventure.com/product/suspension-bridge.html#service"
           }
         },
         {
-          "@type": "Question",
-          "name": "How much does a Suspension Bridge cost in India?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The price of a Suspension Bridge in India depends on factors such as bridge length, width, height, structural support system, cable quantity, decking material, foundation requirements, site accessibility, installation conditions and project location. Since each bridge is customized to site conditions, Starline Adventures provides project-specific quotations based on site dimensions and engineering requirements."
+          "@type": "BreadcrumbList",
+          "@id": "https://starlineadventure.com/product/suspension-bridge.html#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://starlineadventure.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Products",
+              "item": "https://starlineadventure.com/products.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Suspension Bridge",
+              "item": "https://starlineadventure.com/product/suspension-bridge.html"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://starlineadventure.com/product/suspension-bridge.html#service",
+          "name": "Suspension Bridge - Commercial Adventure Attraction",
+          "serviceType": "Commercial Adventure Ride Manufacturing & Turnkey Installation",
+          "category": "Adventure Rides",
+          "description": "Starline Adventures manufactures custom Suspension Bridges in India for adventure parks, resorts, eco-tourism and nature projects. Get design, supply and installation.",
+          "image": "https://starlineadventure.com/images/activities/suspension_bridge.jpg",
+          "url": "https://starlineadventure.com/product/suspension-bridge.html",
+          "brand": {
+            "@type": "Brand",
+            "name": "Starline Adventures"
+          },
+          "provider": {
+            "@id": "https://starlineadventure.com/#organization"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "mainEntityOfPage": {
+            "@id": "https://starlineadventure.com/product/suspension-bridge.html#webpage"
           }
         },
         {
-          "@type": "Question",
-          "name": "What length can a Suspension Bridge be?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Starline Adventures can develop Suspension Bridge configurations from approximately 50 ft to 500 ft in length, subject to site conditions, topography, foundation anchors and engineering feasibility."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the bridge width be customized?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Bridge width is commonly designed around 6 ft for comfortable pedestrian traffic, but it can be customized according to expected visitor flow, two-way movement requirements and project layout."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can a Suspension Bridge be installed across a river or stream?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, river and stream crossings are among the most common applications for pedestrian suspension bridges. Starline Adventures designs anchor frames and structural towers suited for natural watercourses and flood clearances."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can Suspension Bridges be installed at resorts?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Suspension bridges are widely installed at luxury resorts, eco-resorts and retreat properties as scenic nature walkways, valley crossovers, and memorable guest attractions."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What materials are used to manufacture a Suspension Bridge?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Materials typically include galvanized steel wire ropes, mild steel anchor frames, weather-treated wooden or composite decking planks, wire protection mesh, tiger U-clamps, thimbles, turnbuckles and protective coatings."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Starline provide Suspension Bridge installation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Starline Adventures provides complete on-site installation support across India, including anchor foundation coordination, cable rigging, decking assembly, safety mesh tensioning and project commissioning."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can a Suspension Bridge be customized according to the site?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Every suspension bridge is site-specific. We adapt the bridge alignment, anchor positions, cable tensions, walkway material and handrail configurations to match the natural landscape."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How many people can use a Suspension Bridge?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Visitor capacity depends on the span, walkway width, structural cable system and approved engineering design. Standard configurations are often planned for 50 to 80 persons simultaneously, subject to specific project engineering."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What information is required for a Suspension Bridge quotation?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "We generally require the project location, approximate bridge length and width, site photographs or drawings, intended application, expected visitor capacity and available access information. These details help us evaluate the project and prepare a suitable concept and quotation."
-          }
+          "@type": "FAQPage",
+          "@id": "https://starlineadventure.com/product/suspension-bridge.html#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is a Suspension Bridge?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "A Suspension Bridge is a pedestrian bridge supported by suspension cables, ropes or other structural systems, with a walkway designed for people to cross between two points. Adventure and tourism Suspension Bridges can be developed across streams, valleys, landscaped areas, forest trails and other suitable locations. The structural configuration, walkway material, support system and safety features depend on the site and approved engineering design."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline Adventures manufacture Suspension Bridges in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, Starline Adventures is a Suspension Bridge manufacturer based in India. We design, fabricate, supply and install custom pedestrian suspension bridges, rope bridges and walkway crossings for clients nationwide."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How much does a Suspension Bridge cost in India?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The price of a Suspension Bridge in India depends on factors such as bridge length, width, height, structural support system, cable quantity, decking material, foundation requirements, site accessibility, installation conditions and project location. Since each bridge is customized to site conditions, Starline Adventures provides project-specific quotations based on site dimensions and engineering requirements."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What length can a Suspension Bridge be?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Starline Adventures can develop Suspension Bridge configurations from approximately 50 ft to 500 ft in length, subject to site conditions, topography, foundation anchors and engineering feasibility."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can the bridge width be customized?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Bridge width is commonly designed around 6 ft for comfortable pedestrian traffic, but it can be customized according to expected visitor flow, two-way movement requirements and project layout."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can a Suspension Bridge be installed across a river or stream?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, river and stream crossings are among the most common applications for pedestrian suspension bridges. Starline Adventures designs anchor frames and structural towers suited for natural watercourses and flood clearances."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Suspension Bridges be installed at resorts?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Suspension bridges are widely installed at luxury resorts, eco-resorts and retreat properties as scenic nature walkways, valley crossovers, and memorable guest attractions."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What materials are used to manufacture a Suspension Bridge?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Materials typically include galvanized steel wire ropes, mild steel anchor frames, weather-treated wooden or composite decking planks, wire protection mesh, tiger U-clamps, thimbles, turnbuckles and protective coatings."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Starline provide Suspension Bridge installation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Starline Adventures provides complete on-site installation support across India, including anchor foundation coordination, cable rigging, decking assembly, safety mesh tensioning and project commissioning."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can a Suspension Bridge be customized according to the site?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Every suspension bridge is site-specific. We adapt the bridge alignment, anchor positions, cable tensions, walkway material and handrail configurations to match the natural landscape."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How many people can use a Suspension Bridge?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Visitor capacity depends on the span, walkway width, structural cable system and approved engineering design. Standard configurations are often planned for 50 to 80 persons simultaneously, subject to specific project engineering."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What information is required for a Suspension Bridge quotation?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We generally require the project location, approximate bridge length and width, site photographs or drawings, intended application, expected visitor capacity and available access information. These details help us evaluate the project and prepare a suitable concept and quotation."
+              }
+            }
+          ]
         }
       ]
     }
     </script>
 
-    <!-- Fonts & CSS -->
+<!-- Fonts & CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">

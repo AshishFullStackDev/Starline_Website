@@ -29,9 +29,14 @@
         "@graph": [
             {
                 "@type": "Organization",
-                "@id": "https://starlineadventures.com/#organization",
+                "@id": "https://starlineadventure.com/#organization",
                 "name": "Starline Adventures Pvt Ltd",
-                "url": "https://starlineadventures.com/",
+                "alternateName": "Starline Adventures",
+                "url": "https://starlineadventure.com/",
+                "logo": {
+                    "@type": "ImageObject",
+                    "url": "https://starlineadventure.com/images/logo/logo.jpeg"
+                },
                 "email": "starlineadventure@gmail.com",
                 "telephone": "+91-94249-04000",
                 "address": {
@@ -41,32 +46,59 @@
                     "addressRegion": "Maharashtra",
                     "postalCode": "441302",
                     "addressCountry": "IN"
+                },
+                "sameAs": [
+                    "https://www.facebook.com/starlineadventures",
+                    "https://www.instagram.com/starlineadventures",
+                    "https://www.youtube.com/@starlineadventures",
+                    "https://www.linkedin.com/company/starlineadventures"
+                ]
+            },
+            {
+                "@type": "WebSite",
+                "@id": "https://starlineadventure.com/#website",
+                "url": "https://starlineadventure.com/",
+                "name": "Starline Adventures Pvt Ltd",
+                "publisher": {
+                    "@id": "https://starlineadventure.com/#organization"
                 }
             },
             {
                 "@type": "BreadcrumbList",
+                "@id": "https://starlineadventure.com/testimonials.html#breadcrumb",
                 "itemListElement": [
                     {
                         "@type": "ListItem",
                         "position": 1,
                         "name": "Home",
-                        "item": "https://starlineadventures.com/"
+                        "item": "https://starlineadventure.com/"
                     },
                     {
                         "@type": "ListItem",
                         "position": 2,
                         "name": "Testimonials",
-                        "item": "https://starlineadventures.com/testimonials.html"
+                        "item": "https://starlineadventure.com/testimonials.html"
                     }
                 ]
             },
             {
                 "@type": "WebPage",
-                "@id": "https://starlineadventures.com/testimonials.html#webpage",
-                "url": "https://starlineadventures.com/testimonials.html",
-                "name": "Client Testimonials &amp; Reviews | Starline Adventures",
+                "@id": "https://starlineadventure.com/testimonials.html#webpage",
+                "url": "https://starlineadventure.com/testimonials.html",
+                "name": "Client Testimonials & Reviews | Starline Adventures",
+                "description": "Read verified feedback from resort owners, adventure park operators, and institutional clients who partnered with Starline Adventures Pvt Ltd.",
+                "inLanguage": "en-IN",
+                "isPartOf": {
+                    "@id": "https://starlineadventure.com/#website"
+                },
+                "publisher": {
+                    "@id": "https://starlineadventure.com/#organization"
+                },
                 "about": {
-                    "@id": "https://starlineadventures.com/#organization"
+                    "@id": "https://starlineadventure.com/#organization"
+                },
+                "breadcrumb": {
+                    "@id": "https://starlineadventure.com/testimonials.html#breadcrumb"
                 }
             }
         ]
