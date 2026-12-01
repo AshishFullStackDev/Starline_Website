@@ -1817,6 +1817,21 @@ app.get('/', (req, res) => {
   return res.sendFile(path.join(ROOT_DIR, 'index.html'));
 });
 
+// Dedicated STARLINE AI ASSISTANT page (/ai-assistant/)
+app.get(['/ai-assistant', '/ai-assistant/', '/ai-assistant/index.html'], (req, res) => {
+  if (req.path === '/ai-assistant') {
+    return res.redirect(301, '/ai-assistant/');
+  }
+  return res.sendFile(path.join(ROOT_DIR, 'ai-assistant', 'index.html'));
+});
+
+app.use('/ai-assistant', express.static(path.join(ROOT_DIR, 'ai-assistant'), {
+  maxAge: '1d',
+  etag: true,
+  lastModified: true,
+  dotfiles: 'ignore'
+}));
+
 // 3. Clean 301 redirects from old directory URLs (e.g. /zipline-manufacturer/ -> /product/zipline.html)
 app.get('/:productSlug', (req, res, next) => {
   const rawParam = req.params.productSlug || '';

@@ -1456,6 +1456,14 @@ function updateNavActiveStates() {
     // Check direct nav links
     directNavLinks.forEach(link => {
         if (link.classList.contains('nav-cta-btn')) return;
+        if (link.classList.contains('nav-ai-btn')) {
+            const isAiPage = path.includes('/ai-assistant');
+            link.classList.toggle('active', isAiPage);
+            link.classList.toggle('current-page', isAiPage);
+            if (isAiPage) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+            return;
+        }
         const href = (link.getAttribute('href') || '').split('#')[0];
         const hrefFile = href.split('/').pop() || 'index.html';
 
@@ -3763,3 +3771,53 @@ window.closeQuoteModal = closeQuoteModal;
         boot();
     }
 })();
+
+/* ============================================================
+   STARLINE AI ASSISTANT DEDICATED PAGE NAVIGATION & FLOATING CTA
+   Links to independent page: /ai-assistant/
+   ============================================================ */
+(function initStarlineAiAssistantEntry() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (window.location && window.location.pathname && window.location.pathname.includes('/ai-assistant')) return;
+
+    function mountEntry() {
+        const navMenu = document.querySelector('.nav-menu');
+        if (navMenu && !navMenu.querySelector('.nav-ai-btn')) {
+            const aiNavBtn = document.createElement('a');
+            aiNavBtn.href = '/ai-assistant/';
+            aiNavBtn.className = 'nav-ai-btn';
+            aiNavBtn.textContent = 'STARLINE AI ASSISTANT';
+            aiNavBtn.addEventListener('click', () => {
+                if (typeof closeMobileMenu === 'function') closeMobileMenu();
+            });
+            const ctaBtn = navMenu.querySelector('.nav-cta-btn');
+            if (ctaBtn) {
+                navMenu.insertBefore(aiNavBtn, ctaBtn);
+            } else {
+                navMenu.appendChild(aiNavBtn);
+            }
+        }
+
+        if (!document.querySelector('.starline-ai-assistant-float')) {
+            const floatBtn = document.createElement('a');
+            floatBtn.href = '/ai-assistant/';
+            floatBtn.className = 'starline-ai-assistant-float';
+            floatBtn.setAttribute('aria-label', 'Open STARLINE AI ASSISTANT');
+            floatBtn.innerHTML =
+                '<span class="starline-ai-assistant-float-icon" aria-hidden="true">' +
+                    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+                        '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>' +
+                    '</svg>' +
+                '</span>' +
+                '<span>STARLINE AI ASSISTANT</span>';
+            document.body.appendChild(floatBtn);
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', mountEntry);
+    } else {
+        mountEntry();
+    }
+})();
+

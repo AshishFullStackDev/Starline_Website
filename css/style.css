@@ -16381,3 +16381,149 @@ body.lead-popup-open .starline-chatbot-widget {
         max-height: calc(100dvh - 20px);
     }
 }
+
+/* ============================================================
+   STARLINE AI ASSISTANT — NAV BUTTON & FLOATING ENTRY BUTTON
+   Independent page entry (/ai-assistant/)
+   ============================================================ */
+.nav-menu > a.nav-ai-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: #1A1A1A !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    font-size: 12.5px !important;
+    letter-spacing: 0.03em;
+    padding: 8px 13px !important;
+    border: 1.5px solid #E8771F !important;
+    border-radius: 6px !important;
+    margin-left: 6px;
+    text-decoration: none !important;
+    white-space: nowrap;
+    transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+.nav-menu > a.nav-ai-btn:hover,
+.nav-menu > a.nav-ai-btn:focus-visible {
+    background: #E8771F !important;
+    color: #ffffff !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(232, 119, 31, 0.32);
+}
+
+@media (min-width: 992px) and (max-width: 1220px) {
+    .nav-menu > a,
+    .nav-dropdown-toggle {
+        padding: 8px 8px;
+        font-size: 14px;
+    }
+
+    .nav-menu > a.nav-ai-btn {
+        padding: 7px 10px !important;
+        font-size: 11.5px !important;
+        margin-left: 4px;
+    }
+
+    .nav-cta-btn {
+        padding: 7px 12px !important;
+        font-size: 13.5px !important;
+        margin-left: 4px;
+    }
+}
+
+@media (max-width: 991px) {
+    .nav-menu > a.nav-ai-btn {
+        margin: 14px 18px 0 18px !important;
+        text-align: center;
+        width: calc(100% - 36px) !important;
+        min-height: 46px;
+        padding: 11px 16px !important;
+        font-size: 13px !important;
+    }
+}
+
+.starline-ai-assistant-float {
+    position: fixed;
+    bottom: 24px;
+    left: 24px;
+    z-index: 998;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    min-height: 48px;
+    border-radius: 12px;
+    background: #1A1A1A;
+    color: #ffffff !important;
+    border: 1.5px solid #E8771F;
+    box-shadow: 0 10px 26px rgba(26, 26, 26, 0.28), 0 2px 8px rgba(232, 119, 31, 0.22);
+    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-decoration: none !important;
+    white-space: nowrap;
+    transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.starline-ai-assistant-float:hover {
+    background: #E8771F;
+    color: #ffffff !important;
+    transform: translateY(-2px);
+    box-shadow: 0 14px 30px rgba(232, 119, 31, 0.36);
+}
+
+.starline-ai-assistant-float:focus-visible {
+    outline: 3px solid rgba(232, 119, 31, 0.55);
+    outline-offset: 3px;
+}
+
+.starline-ai-assistant-float-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: #E8771F;
+    color: #ffffff;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease;
+}
+
+.starline-ai-assistant-float:hover .starline-ai-assistant-float-icon {
+    background: #1A1A1A;
+}
+
+body.menu-open .starline-ai-assistant-float,
+body.lead-popup-open .starline-ai-assistant-float {
+    opacity: 0;
+    pointer-events: none;
+}
+
+@media (max-width: 768px) {
+    .starline-ai-assistant-float {
+        bottom: 20px;
+        left: 14px;
+        padding: 10px 14px;
+        min-height: 44px;
+        font-size: 11.5px;
+        gap: 8px;
+        max-width: calc(100vw - 104px);
+    }
+
+    body.starline-chatbot-open .starline-ai-assistant-float {
+        opacity: 0;
+        pointer-events: none;
+    }
+}
+
+@media (max-width: 390px) {
+    .starline-ai-assistant-float {
+        padding: 9px 12px;
+        font-size: 11px;
+    }
+}
+
