@@ -122,7 +122,7 @@
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (Array.isArray(parsed) && parsed.length > 0) {
-                    const valid = parsed.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string' && !m.isTyping);
+                    const valid = parsed.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string' && !m.isTyping && !m.isError);
                     if (valid.length > 0) return valid.slice(-MAX_STORED_MESSAGES);
                 }
             }
@@ -133,7 +133,7 @@
     function saveMessages(msgs) {
         try {
             const clean = (msgs || [])
-                .filter(m => m && !m.isTyping)
+                .filter(m => m && !m.isTyping && !m.isError)
                 .slice(-MAX_STORED_MESSAGES);
             localStorage.setItem(STORAGE_MESSAGES_KEY, JSON.stringify(clean));
         } catch (e) {}
@@ -157,6 +157,125 @@
         return `https://wa.me/919424904000?text=${encodeURIComponent(text)}`;
     }
 
+    function extractReplyText(data) {
+        if (!data) return '';
+        if (typeof data === 'string') return data.trim();
+        if (typeof data !== 'object') return '';
+
+        const primaryFields = ['reply', 'response', 'answer', 'text', 'output', 'content'];
+        for (const field of primaryFields) {
+            if (typeof data[field] === 'string' && data[field].trim()) {
+                return data[field].trim();
+            }
+        }
+
+        if (typeof data.message === 'string' && data.message.trim() && data.ok !== false && !data.error) {
+            return data.message.trim();
+        }
+
+        if (data.data && typeof data.data === 'object') {
+            const nested = extractReplyText(data.data);
+            if (nested) return nested;
+        }
+
+        if (Array.isArray(data.candidates) && data.candidates.length > 0) {
+            const parts = data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+            if (Array.isArray(parts)) {
+                const joined = parts
+                    .map(p => (p && typeof p.text === 'string' ? p.text : ''))
+                    .join('')
+                    .trim();
+                if (joined) return joined;
+            }
+        }
+
+        return '';
+    }
+
+    function extractErrorMessage(data) {
+        if (!data || typeof data !== 'object') return '';
+        if (typeof data.error === 'string' && data.error.trim()) return data.error.trim();
+        if (data.error && typeof data.error === 'object' && typeof data.error.message === 'string' && data.error.message.trim()) {
+            return data.error.message.trim();
+        }
+        if (data.ok === false && typeof data.message === 'string' && data.message.trim()) {
+            return data.message.trim();
+        }
+        return '';
+    }
+
+    function evaluateBackendResult(result) {
+        if (!result || !result.res) {
+            return {
+                status: 'network_error',
+                errorMessage: 'Unable to reach STARLINE AI ASSISTANT. Please check your connection and retry.',
+                shouldFallbackToRender: true
+            };
+        }
+
+        const { res, data, rawText, parseError } = result;
+        const replyText = extractReplyText(data);
+        const backendErr = extractErrorMessage(data);
+        const code = data && typeof data.code === 'string' ? data.code.trim() : '';
+
+        if (!res.ok) {
+            const statusLabel = `HTTP ${res.status}${code ? ` · ${code}` : ''}`;
+            const formattedError = backendErr
+                ? `${backendErr} (${statusLabel})`
+                : `STARLINE AI ASSISTANT returned an error (${statusLabel}). Please retry.`;
+            const shouldFallback = res.status === 404 || res.status === 405;
+            return {
+                status: 'http_error',
+                httpStatus: res.status,
+                code,
+                errorMessage: formattedError,
+                shouldFallbackToRender: shouldFallback
+            };
+        }
+
+        if (parseError) {
+            return {
+                status: 'parse_error',
+                errorMessage: 'Unable to parse the AI assistant JSON response. Please retry.',
+                shouldFallbackToRender: true
+            };
+        }
+
+        if (!rawText || data === null || data === undefined) {
+            return {
+                status: 'empty_response',
+                errorMessage: 'STARLINE AI ASSISTANT returned an empty response. Please retry.',
+                shouldFallbackToRender: false
+            };
+        }
+
+        if (typeof data === 'object' && (data.ok === false || (backendErr && !replyText))) {
+            const formattedBackendErr = backendErr
+                ? (code ? `${backendErr} (${code})` : backendErr)
+                : `STARLINE AI ASSISTANT could not complete your request${code ? ` (${code})` : ''}. Please retry.`;
+            return {
+                status: 'backend_error',
+                code,
+                errorMessage: formattedBackendErr,
+                shouldFallbackToRender: false
+            };
+        }
+
+        if (replyText) {
+            return {
+                status: 'success',
+                reply: replyText,
+                shouldFallbackToRender: false
+            };
+        }
+
+        return {
+            status: 'empty_response',
+            errorMessage: 'STARLINE AI ASSISTANT returned an empty reply. Please retry.',
+            shouldFallbackToRender: false
+        };
+    }
+
     async function postToBackend(url, payload, signal) {
         const res = await fetch(url, {
             method: 'POST',
@@ -167,13 +286,20 @@
             body: JSON.stringify(payload),
             ...(signal ? { signal } : {})
         });
+
+        const rawText = (await res.text() || '').trim();
         let data = null;
-        try {
-            data = await res.json();
-        } catch (e) {
-            data = null;
+        let parseError = null;
+
+        if (rawText) {
+            try {
+                data = JSON.parse(rawText);
+            } catch (e) {
+                parseError = e;
+            }
         }
-        return { res, data };
+
+        return { res, data, rawText, parseError };
     }
 
     function init() {
@@ -352,13 +478,14 @@
 
             messages = messages.filter(m => !m.isError && !m.isTyping);
 
-            if (!options.isRetry) {
+            const lastMsg = messages[messages.length - 1];
+            if (!options.isRetry || !lastMsg || lastMsg.role !== 'user' || lastMsg.text !== cleanText) {
                 messages.push({
                     id: 'u_' + now,
                     role: 'user',
                     text: cleanText
                 });
-                if (chatInput) {
+                if (!options.isRetry && chatInput) {
                     chatInput.value = '';
                     autoResizeTextarea();
                 }
@@ -389,57 +516,65 @@
             const timeoutId = controller ? setTimeout(() => controller.abort(), 65000) : null;
 
             try {
-                let result = await postToBackend(primaryUrl, payload, controller ? controller.signal : undefined);
+                const primaryResult = await postToBackend(primaryUrl, payload, controller ? controller.signal : undefined);
+                let evaluated = evaluateBackendResult(primaryResult);
 
-                // If running in preview/local without GEMINI_API_KEY configured locally, fall back to production Render backend
-                const missingLocalKey = !result.res.ok && result.data && result.data.code === 'MISSING_API_KEY';
-                if (missingLocalKey && primaryUrl !== RENDER_CHAT_API_URL) {
-                    result = await postToBackend(RENDER_CHAT_API_URL, payload, controller ? controller.signal : undefined);
+                if (evaluated.status !== 'success' && evaluated.shouldFallbackToRender && primaryUrl !== RENDER_CHAT_API_URL) {
+                    try {
+                        const renderResult = await postToBackend(RENDER_CHAT_API_URL, payload, controller ? controller.signal : undefined);
+                        evaluated = evaluateBackendResult(renderResult);
+                    } catch (fallbackErr) {
+                        if (fallbackErr && fallbackErr.name === 'AbortError') {
+                            throw fallbackErr;
+                        }
+                    }
                 }
 
                 if (timeoutId) clearTimeout(timeoutId);
                 messages = messages.filter(m => m.id !== typingId);
 
-                if (result.res.ok && result.data && result.data.ok && result.data.reply) {
+                if (evaluated.status === 'success' && evaluated.reply) {
                     messages.push({
                         id: 'a_' + Date.now(),
                         role: 'assistant',
-                        text: result.data.reply
+                        text: evaluated.reply
                     });
                 } else {
-                    const errMsg = (result.data && result.data.error)
-                        ? result.data.error
-                        : `Unable to reach STARLINE AI ASSISTANT (HTTP ${result.res.status}). Please retry.`;
                     messages.push({
                         id: 'err_' + Date.now(),
                         role: 'assistant',
                         isError: true,
                         retryText: cleanText,
-                        text: errMsg
+                        text: evaluated.errorMessage || 'Unable to reach STARLINE AI ASSISTANT. Please retry.'
                     });
                 }
             } catch (err) {
-                // If local endpoint failed due to network error and wasn't Render, attempt Render fallback once
-                let fallbackSucceeded = false;
+                let fallbackEvaluated = null;
                 if (primaryUrl !== RENDER_CHAT_API_URL && !(err && err.name === 'AbortError')) {
                     try {
-                        const fallback = await postToBackend(RENDER_CHAT_API_URL, payload);
-                        if (timeoutId) clearTimeout(timeoutId);
-                        messages = messages.filter(m => m.id !== typingId);
-                        if (fallback.res.ok && fallback.data && fallback.data.ok && fallback.data.reply) {
-                            messages.push({
-                                id: 'a_' + Date.now(),
-                                role: 'assistant',
-                                text: fallback.data.reply
-                            });
-                            fallbackSucceeded = true;
-                        }
+                        const fallback = await postToBackend(RENDER_CHAT_API_URL, payload, controller ? controller.signal : undefined);
+                        fallbackEvaluated = evaluateBackendResult(fallback);
                     } catch (fallbackErr) {}
                 }
 
-                if (!fallbackSucceeded) {
-                    if (timeoutId) clearTimeout(timeoutId);
-                    messages = messages.filter(m => m.id !== typingId);
+                if (timeoutId) clearTimeout(timeoutId);
+                messages = messages.filter(m => m.id !== typingId);
+
+                if (fallbackEvaluated && fallbackEvaluated.status === 'success' && fallbackEvaluated.reply) {
+                    messages.push({
+                        id: 'a_' + Date.now(),
+                        role: 'assistant',
+                        text: fallbackEvaluated.reply
+                    });
+                } else if (fallbackEvaluated && fallbackEvaluated.errorMessage) {
+                    messages.push({
+                        id: 'err_' + Date.now(),
+                        role: 'assistant',
+                        isError: true,
+                        retryText: cleanText,
+                        text: fallbackEvaluated.errorMessage
+                    });
+                } else {
                     const isAbort = err && err.name === 'AbortError';
                     messages.push({
                         id: 'err_' + Date.now(),

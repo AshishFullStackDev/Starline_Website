@@ -13,7 +13,8 @@ const { initializeApp } = require('firebase/app');
 const { getFirestore, doc, setDoc, getDoc, getDocs, collection, setLogLevel } = require('firebase/firestore');
 const { getAuth } = require('firebase/auth');
 
-const { generateChatReply, getConfiguredModel } = require('./gemini-service');
+const { generateChatReply, getGeminiStatus, initGeminiClient } = require('./gemini-service');
+initGeminiClient();
 
 const app = express();
 // Render injects RENDER=true and PORT dynamically; AI Studio dev server requires binding strictly to port 3000
@@ -1252,21 +1253,30 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-// Public Health Check Endpoints (both /health and /api/health, no secrets exposed)
+// Public Health Check Endpoints (both /health, /api/health, and /api/ai/health - no secrets exposed)
 function handleHealthCheck(req, res) {
   const clientIp = getClientIp(req);
   if (!checkApiRateLimit(clientIp)) {
     return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
   }
 
+  const geminiStatus = getGeminiStatus();
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   return res.json({
     ok: true,
     status: 'ok',
     service: 'starline-adventures-chatbot-api',
     version: '2.0.0',
-    aiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
-    model: getConfiguredModel(),
+    aiConfigured: geminiStatus.configured,
+    gemini: {
+      configured: geminiStatus.configured,
+      initialized: geminiStatus.initialized,
+      model: geminiStatus.model,
+      fallbackModel: geminiStatus.fallbackModel,
+      keySource: geminiStatus.keySource
+    },
+    model: geminiStatus.model,
+    fallbackModel: geminiStatus.fallbackModel,
     firestoreConfigured: Boolean(firebaseConfig && firebaseConfig.projectId),
     uptimeSeconds: Math.floor(process.uptime()),
     time: new Date().toISOString()
@@ -1275,6 +1285,29 @@ function handleHealthCheck(req, res) {
 
 app.get('/health', handleHealthCheck);
 app.get('/api/health', handleHealthCheck);
+app.get('/api/ai/health', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+
+  const geminiStatus = getGeminiStatus();
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  return res.json({
+    ok: geminiStatus.configured,
+    status: geminiStatus.configured ? 'ready' : 'unconfigured',
+    code: geminiStatus.configured ? 'OK' : 'MISSING_API_KEY',
+    configured: geminiStatus.configured,
+    initialized: geminiStatus.initialized,
+    model: geminiStatus.model,
+    fallbackModel: geminiStatus.fallbackModel,
+    keySource: geminiStatus.keySource,
+    message: geminiStatus.configured
+      ? 'Gemini AI client is configured and initialized automatically from server environment secrets.'
+      : 'GEMINI_API_KEY is not configured in server environment variables.',
+    time: new Date().toISOString()
+  });
+});
 
 // Firebase client config endpoint (public web keys only)
 app.get('/api/firebase-config', (req, res) => {
@@ -1426,6 +1459,7 @@ app.post('/api/chat', async (req, res) => {
     return res.status(result.httpStatus || 500).json({
       ok: false,
       code: result.code || 'CHAT_ERROR',
+      ...(typeof result.configured === 'boolean' ? { configured: result.configured } : {}),
       retryable: Boolean(result.retryable),
       error: result.error || 'Unable to generate an AI response right now.',
       ...(cleanSessionId ? { sessionId: cleanSessionId } : {})
@@ -1822,14 +1856,18 @@ app.get(['/ai-assistant', '/ai-assistant/', '/ai-assistant/index.html'], (req, r
   if (req.path === '/ai-assistant') {
     return res.redirect(301, '/ai-assistant/');
   }
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   return res.sendFile(path.join(ROOT_DIR, 'ai-assistant', 'index.html'));
 });
 
 app.use('/ai-assistant', express.static(path.join(ROOT_DIR, 'ai-assistant'), {
-  maxAge: '1d',
+  maxAge: 0,
   etag: true,
   lastModified: true,
-  dotfiles: 'ignore'
+  dotfiles: 'ignore',
+  setHeaders: (res) => {
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  }
 }));
 
 // 3. Clean 301 redirects from old directory URLs (e.g. /zipline-manufacturer/ -> /product/zipline.html)

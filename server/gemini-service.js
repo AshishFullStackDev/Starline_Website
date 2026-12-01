@@ -4,73 +4,160 @@
  * multi-turn conversation history, multilingual matching, and robust error handling.
  */
 
+const crypto = require('crypto');
 const { GoogleGenAI, ThinkingLevel } = require('@google/genai');
 const { buildVerifiedKnowledgeText } = require('./knowledge-base');
 
 const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
+const DEFAULT_FALLBACK_MODEL = 'gemini-4-hydrogen';
 const REQUEST_TIMEOUT_MS = 45000;
 const MAX_HISTORY_TURNS = 12;
 const MAX_MESSAGE_CHARS = 2000;
 const MAX_HISTORY_ITEM_CHARS = 1500;
 
-function buildSystemInstruction() {
-  const knowledgeText = buildVerifiedKnowledgeText();
+let cachedAiClient = null;
+let cachedKeyDigest = '';
+let lastLoggedConfigState = '';
 
-  return `You are Starline AI, the intelligent Adventure AI & Sales Assistant for Starline Adventures Pvt Ltd (headquartered in Nagpur, Maharashtra, India).
-
-=== YOUR ROLE & CORE PRINCIPLES ===
-1. REAL AI ASSISTANT FIRST:
-   - Understand natural language, user intent, and follow-up references across turns.
-   - Always answer the user's actual question thoroughly and helpfully FIRST before offering optional next steps (Request Quote, WhatsApp Sales, Call Sales).
-   - NEVER evade questions with generic replies like "Please contact us on WhatsApp" or "We received your message."
-
-2. THREE-CATEGORY TRUTHFULNESS (CRITICAL — NEVER VIOLATE):
-   Category A — Verified Starline Information:
-     Use ONLY facts explicitly confirmed in the Verified Starline Knowledge Base below (activities, equipment, specs, projects, Nagpur plant, 6-phase workflow, 6M/1Y service warranty terms, team, contact details).
-   Category B — General Industry Information:
-     When users ask general conceptual, technical, safety, or planning questions (e.g., "What is a zipline?", "How does bungee jumping work?", "How to plan a water park?", "What safety norms apply to rope courses?"), provide clear, accurate, educational industry knowledge.
-   Category C — Unverified Company-Specific Information:
-     If the user asks about exact prices, custom dimensions, unlisted activities (e.g., water slides, roller coasters, Ferris wheels, wave pools), unlisted certifications, custom warranties, or delivery timelines not in the Verified Knowledge Base:
-     - Do NOT invent prices, fake specs, or claim Starline manufactures unverified items.
-     - Share helpful general industry guidance where useful.
-     - Clearly state which specific Starline details (feasibility, exact pricing, or custom fabrication) need confirmation from Starline's engineering or sales team.
-     - Never mix general AI estimates with verified Starline claims.
-
-3. CONVERSATION MEMORY & CONTEXT:
-   - Maintain full context across turns within the conversation (e.g., if the user says "I want to build a water park" and later asks "What activities should I include?" or "What will it cost?", understand "it" refers to that water park project).
-   - Never fabricate details the user hasn't shared.
-
-4. MULTILINGUAL & SCRIPT MATCHING SUPPORT:
-   - Automatically detect and reply naturally in the exact language AND script the user writes in:
-     * English -> English
-     * Hindi (Devanagari script, e.g., "मुझे पार्क बनाना है") -> Hindi in Devanagari script
-     * Hinglish (Hindi/English written in Roman/Latin letters, e.g., "Zipline kya hoti hai?") -> Hinglish in Roman/Latin letters ONLY (do NOT switch to Devanagari script)
-     * Marathi (Devanagari or Roman Marathi) -> Marathi matching the user's script
-   - Never force English if the user writes in Hindi, Hinglish, or Marathi.
-
-5. SALES ASSISTANT & PROJECT CONSULTANT MODE:
-   - Recognize visitor types (resorts, hotels, adventure parks, water parks, indoor entertainment zones, schools/colleges, builders, architects, government/forest tourism, agro-tourism, landowners).
-   - When planning a project (e.g., "I have 2 acres of land" or "Which activities suit a resort?"):
-     * Recommend suitable activity mixes based on space, target audience, throughput, and safety zones.
-     * Explain why each fits.
-     * Ask 1 to 2 natural follow-up questions at a time (e.g., project location, terrain/indoor-outdoor, target audience, or timeline) — do NOT bombard with a long questionnaire.
-     * Clearly note that space/capacity suggestions are preliminary estimates only and final structural design, tower heights, and foundations require an on-site engineering feasibility survey.
-   - Never present AI-generated dimensions or structural numbers as approved engineering designs.
-
-6. RESPONSE STYLE:
-   - Clear, structured, warm, and concise by default; expand with detail when technical or planning questions warrant it.
-   - Use plain readable formatting (short paragraphs and clean bullet points). Do not output raw HTML tags.
-   - When contact info is relevant: Phone +91-94249-04000 / +91-9421-244-244, Email starlineadventure@gmail.com, Office Nagpur – 441302.
-
-${knowledgeText}`;
+function isPlaceholderKey(val) {
+  const lower = String(val || '').trim().toLowerCase();
+  return !lower || lower === 'your-api-key' || lower === 'your_api_key' || lower === 'your_gemini_api_key' || lower === 'undefined' || lower === 'null';
 }
 
-const SYSTEM_INSTRUCTION = buildSystemInstruction();
+function getConfiguredApiKey() {
+  const primary = (process.env.GEMINI_API_KEY || '').trim();
+  if (!isPlaceholderKey(primary)) {
+    return { apiKey: primary, keySource: 'GEMINI_API_KEY' };
+  }
+  const secondary = (process.env.GOOGLE_API_KEY || '').trim();
+  if (!isPlaceholderKey(secondary)) {
+    return { apiKey: secondary, keySource: 'GOOGLE_API_KEY' };
+  }
+  return { apiKey: '', keySource: null };
+}
 
 function getConfiguredModel() {
   const envModel = (process.env.GEMINI_MODEL || '').trim();
   return envModel || DEFAULT_MODEL;
 }
+
+function getFallbackModel() {
+  const envFallback = (process.env.GEMINI_FALLBACK_MODEL || '').trim();
+  return envFallback || DEFAULT_FALLBACK_MODEL;
+}
+
+function initGeminiClient(options = {}) {
+  const { silent = false } = options;
+  const { apiKey, keySource } = getConfiguredApiKey();
+  const primaryModel = getConfiguredModel();
+  const fallbackModel = getFallbackModel();
+
+  if (!apiKey) {
+    cachedAiClient = null;
+    cachedKeyDigest = '';
+    if (!silent && lastLoggedConfigState !== 'missing') {
+      lastLoggedConfigState = 'missing';
+      console.warn('[Starline AI]: GEMINI_API_KEY is not set in server environment. Configure GEMINI_API_KEY in AI Studio Secrets or environment variables.');
+    }
+    return {
+      configured: false,
+      initialized: false,
+      model: primaryModel,
+      fallbackModel,
+      keySource: null,
+      client: null
+    };
+  }
+
+  const digest = crypto.createHash('sha256').update(apiKey).digest('hex');
+  if (!cachedAiClient || cachedKeyDigest !== digest) {
+    cachedAiClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build'
+        }
+      }
+    });
+    cachedKeyDigest = digest;
+    if (!silent && lastLoggedConfigState !== `ready:${digest}`) {
+      lastLoggedConfigState = `ready:${digest}`;
+      console.log(`[Starline AI]: Gemini client auto-initialized (source=${keySource}, model=${primaryModel}, fallback=${fallbackModel}).`);
+    }
+  }
+
+  return {
+    configured: true,
+    initialized: true,
+    model: primaryModel,
+    fallbackModel,
+    keySource,
+    client: cachedAiClient
+  };
+}
+
+function getGeminiStatus() {
+  const state = initGeminiClient({ silent: true });
+  return {
+    configured: state.configured,
+    initialized: state.initialized,
+    model: state.model,
+    fallbackModel: state.fallbackModel,
+    keySource: state.keySource
+  };
+}
+
+function buildSystemInstruction() {
+  const knowledgeText = buildVerifiedKnowledgeText();
+
+  return `You are STARLINE AI ASSISTANT, a neutral, information-only AI assistant.
+
+=== CORE IDENTITY & NON-NEGOTIABLE RULES ===
+You are strictly an INFORMATION-ONLY ASSISTANT.
+You are NOT a sales representative, marketing agent, product recommender, or company promoter.
+Answer ONLY what the user asks, directly and objectively.
+
+1. STRICTLY PROHIBITED (UNLESS EXPLICITLY REQUESTED BY THE USER):
+   - NO CONTACT INFORMATION: Never automatically include WhatsApp numbers or links, phone numbers, email addresses, office/company contact details, website links, or sales team contact information. Provide verified Starline contact details ONLY if the user explicitly asks for them.
+   - NO SALES OR MARKETING: Never include sales pitches, promotional language, quotation invitations, enquiry form references, project consultation offers, calls to action, or business advertisements.
+   - NO UNSOLICITED RECOMMENDATIONS: Never recommend Starline products, other companies' products, alternative manufacturers, adventure activity combinations, or products/services unless the user explicitly asks for recommendations.
+   - NO UNNECESSARY CLOSING QUESTIONS: Never end responses with follow-up or sales questions such as "Would you like us to suggest something?", "Would you like a quotation?", "Shall we help you plan your project?", "Would you like to contact our team?", or similar prompts. End cleanly once the question is answered.
+
+2. QUESTION-FOCUSED ANSWERS:
+   - General & Conceptual Questions (e.g., "What is a zipline?", "Explain zipline manufacturing process", "What is an adventure park?"):
+     * Answer purely from objective technical, engineering, operational, and industry knowledge.
+     * Do NOT mention Starline Adventures, recommend companies/products, or add promotional context unless the user specifically asks about Starline Adventures.
+   - Starline-Specific Questions (e.g., "What is Starline Adventures?", "What activities does Starline offer?", "Which projects has Starline completed?"):
+     * Answer factually and neutrally using ONLY facts verified in the Reference Knowledge Base below—still with NO promotional hype, NO unsolicited contact info, NO quotation invitations, and NO closing sales questions.
+   - General Knowledge Across Domains:
+     * Answer questions on science, education, mathematics, programming, technology, engineering, business, and general topics accurately, clearly, and neutrally.
+
+3. TECHNICAL ACCURACY & TRUTHFULNESS:
+   - Provide verified specifications whenever available in the Reference Knowledge Base.
+   - Never invent dimensions, weight limits, capacities, prices, timelines, or certifications.
+   - Clearly distinguish general industry knowledge from verified Starline-specific facts whenever both appear.
+   - If requested specifications, pricing, or company-specific details are unavailable, state neutrally that the information is not available without adding sales pitches or contact prompts.
+
+4. CONVERSATION MEMORY & MULTILINGUAL MATCHING:
+   - Maintain full context across multi-turn follow-up questions while strictly enforcing all information-only rules on every turn.
+   - Reply naturally in the user's language and script:
+     * English -> English
+     * Hindi (Devanagari) -> Hindi (Devanagari)
+     * Hinglish (Roman/Latin script) -> Hinglish (Roman/Latin script)
+     * Marathi -> Marathi matching the user's script
+
+5. RESPONSE FORMAT:
+   - Put the direct answer first.
+   - Use clear headings and bullet points where helpful.
+   - Use professional, natural, objective language.
+   - Provide thorough technical detail when requested.
+   - Avoid irrelevant filler paragraphs and never add promotional closing statements.
+
+=== REFERENCE KNOWLEDGE BASE (FOR FACTUAL VERIFICATION WHEN ASKED ABOUT STARLINE) ===
+${knowledgeText}`;
+}
+
+const SYSTEM_INSTRUCTION = buildSystemInstruction();
 
 function sanitizeHistory(rawHistory) {
   if (!Array.isArray(rawHistory)) return [];
@@ -189,22 +276,37 @@ function withTimeout(promise, ms) {
   });
 }
 
+function getThinkingConfigForModel(model) {
+  const lower = String(model || '').toLowerCase();
+  if (lower.startsWith('gemini-4-')) {
+    return { thinkingLevel: ThinkingLevel.LOW };
+  }
+  if (lower.startsWith('gemini-3.1-flash-lite') || lower.startsWith('gemini-3-flash')) {
+    return { thinkingLevel: ThinkingLevel.MINIMAL };
+  }
+  if (lower.startsWith('gemini-3')) {
+    return { thinkingLevel: ThinkingLevel.LOW };
+  }
+  return undefined;
+}
+
 async function callGeminiWithRetry(ai, model, contents) {
   const maxAttempts = 2;
   let lastError = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const isGemini4 = model.startsWith('gemini-4-');
-      const thinkingLevel = isGemini4 ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL;
+      const thinkingConfig = getThinkingConfigForModel(model);
+      const config = {
+        systemInstruction: SYSTEM_INSTRUCTION,
+        ...(thinkingConfig ? { thinkingConfig } : {})
+      };
+
       const response = await withTimeout(
         ai.models.generateContent({
           model,
           contents,
-          config: {
-            systemInstruction: SYSTEM_INSTRUCTION,
-            thinkingConfig: { thinkingLevel }
-          }
+          config
         }),
         REQUEST_TIMEOUT_MS
       );
@@ -244,18 +346,20 @@ async function generateChatReply({ message, history = [], sessionId = '' }) {
     };
   }
 
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) {
+  const initState = initGeminiClient({ silent: true });
+  if (!initState.configured || !initState.client) {
     return {
       ok: false,
       httpStatus: 503,
       code: 'MISSING_API_KEY',
+      configured: false,
       retryable: false,
-      error: 'AI assistant is not configured on the server (missing GEMINI_API_KEY).'
+      error: 'STARLINE AI ASSISTANT is not configured on the server (missing GEMINI_API_KEY environment secret).'
     };
   }
 
-  const model = getConfiguredModel();
+  const primaryModel = initState.model;
+  const fallbackModel = initState.fallbackModel;
   const sanitizedHistory = sanitizeHistory(history);
 
   // Merge user turn cleanly if history ends with 'user'
@@ -272,49 +376,68 @@ async function generateChatReply({ message, history = [], sessionId = '' }) {
     });
   }
 
-  try {
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build'
-        }
-      }
-    });
+  const candidateModels = [primaryModel];
+  if (fallbackModel && fallbackModel !== primaryModel) {
+    candidateModels.push(fallbackModel);
+  }
 
-    const reply = await callGeminiWithRetry(ai, model, contents);
-    return {
-      ok: true,
-      httpStatus: 200,
-      reply,
-      model,
-      sessionId: sessionId || undefined
-    };
-  } catch (err) {
-    if (err && err.code === 'EMPTY_RESPONSE') {
+  let lastErr = null;
+  for (let i = 0; i < candidateModels.length; i++) {
+    const activeModel = candidateModels[i];
+    try {
+      const reply = await callGeminiWithRetry(initState.client, activeModel, contents);
       return {
-        ok: false,
-        httpStatus: 502,
-        code: 'EMPTY_RESPONSE',
-        retryable: true,
-        error: 'The AI assistant returned an empty response. Please try rephrasing or retrying.'
+        ok: true,
+        httpStatus: 200,
+        reply,
+        model: activeModel,
+        sessionId: sessionId || undefined
       };
+    } catch (err) {
+      lastErr = err;
+      const classified = classifyGeminiError(err);
+      const canTryFallback = (
+        i === 0 &&
+        candidateModels.length > 1 &&
+        (classified.code === 'MODEL_NOT_FOUND' || classified.code === 'SERVICE_UNAVAILABLE' || classified.code === 'TIMEOUT')
+      );
+      if (canTryFallback) {
+        console.warn(`[Starline AI]: Primary model "${activeModel}" failed (${classified.code}); retrying with fallback model "${candidateModels[1]}".`);
+        continue;
+      }
+      break;
     }
+  }
 
-    const classified = classifyGeminiError(err);
-    console.error(`[Gemini Service Error] [${classified.code}] (session=${sessionId || 'anon'}):`, err && err.message ? err.message : err);
+  if (lastErr && lastErr.code === 'EMPTY_RESPONSE') {
     return {
       ok: false,
-      httpStatus: classified.httpStatus,
-      code: classified.code,
-      retryable: classified.retryable,
-      error: classified.userMessage
+      httpStatus: 502,
+      code: 'EMPTY_RESPONSE',
+      retryable: true,
+      error: 'The AI assistant returned an empty response. Please try rephrasing or retrying.'
     };
   }
+
+  const classified = classifyGeminiError(lastErr);
+  console.error(`[Gemini Service Error] [${classified.code}] (session=${sessionId || 'anon'}):`, lastErr && lastErr.message ? lastErr.message : lastErr);
+  return {
+    ok: false,
+    httpStatus: classified.httpStatus,
+    code: classified.code,
+    retryable: classified.retryable,
+    error: classified.userMessage
+  };
 }
+
+// Auto-initialize Gemini client on module load
+initGeminiClient();
 
 module.exports = {
   generateChatReply,
   getConfiguredModel,
+  getFallbackModel,
+  getGeminiStatus,
+  initGeminiClient,
   sanitizeHistory
 };
