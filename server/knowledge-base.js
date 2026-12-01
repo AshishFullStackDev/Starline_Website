@@ -295,18 +295,19 @@ function buildVerifiedKnowledgeText() {
   return `
 === VERIFIED STARLINE ADVENTURES COMPANY KNOWLEDGE ===
 Company: ${COMPANY_PROFILE.legalName} (${COMPANY_PROFILE.brandName})
-Tagline: ${COMPANY_PROFILE.tagline}
-Headquarters & Manufacturing Plant: ${COMPANY_PROFILE.headquarters.address}
-Contact Phone: ${COMPANY_PROFILE.contact.primaryPhone} / ${COMPANY_PROFILE.contact.alternatePhone}
-WhatsApp: ${COMPANY_PROFILE.contact.whatsappUrl}
-Email: ${COMPANY_PROFILE.contact.email}
-Website: ${COMPANY_PROFILE.contact.website}
+Headquarters & Manufacturing Plant City: ${COMPANY_PROFILE.headquarters.city}, ${COMPANY_PROFILE.headquarters.state}, ${COMPANY_PROFILE.headquarters.country}
 
 Leadership Team:
 ${COMPANY_PROFILE.leadership.map(m => `- ${m.name}: ${m.role}`).join('\n')}
 
 Core Verified Capabilities:
 ${COMPANY_PROFILE.capabilities.map(c => `- ${c}`).join('\n')}
+
+[RESTRICTED CONTACT DETAILS — SHARE ONLY IF USER EXPLICITLY ASKS FOR STARLINE CONTACT DETAILS OR ADDRESS]
+Address: ${COMPANY_PROFILE.headquarters.address}
+Phone: ${COMPANY_PROFILE.contact.primaryPhone} / ${COMPANY_PROFILE.contact.alternatePhone}
+Email: ${COMPANY_PROFILE.contact.email}
+Website: ${COMPANY_PROFILE.contact.website}
 
 Warranty & Post-Handover Support:
 - ${COMPANY_PROFILE.warrantyAndSupport.structuralReplacementGuarantee}

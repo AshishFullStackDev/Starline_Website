@@ -1,8 +1,8 @@
 /**
- * STARLINE AI ASSISTANT — Independent Full-Page Client Controller
+ * STARLINE AI ASSISTANT — General-Purpose Problem-Solving Client Controller
  * - Connects to Starline AI backend (/api/chat and https://starline-website.onrender.com/api/chat)
  * - Uses independent storage keys so it never conflicts with the website popup chatbot
- * - Zero API keys in frontend JavaScript
+ * - Zero API keys and zero sales elements in frontend JavaScript
  */
 (function initStarlineAiAssistantPage() {
     'use strict';
@@ -10,15 +10,16 @@
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
     const RENDER_CHAT_API_URL = 'https://starline-website.onrender.com/api/chat';
-    const STORAGE_MESSAGES_KEY = 'starline_ai_assistant_messages_v1';
-    const STORAGE_SESSION_KEY = 'starline_ai_assistant_session_v1';
+    const STORAGE_MESSAGES_KEY = 'starline_ai_assistant_messages_v2';
+    const STORAGE_SESSION_KEY = 'starline_ai_assistant_session_v2';
+    const LEGACY_MESSAGES_KEY = 'starline_ai_assistant_messages_v1';
     const MAX_STORED_MESSAGES = 40;
     const MAX_HISTORY_TO_SEND = 12;
 
     const WELCOME_MESSAGE = {
         id: 'welcome',
         role: 'assistant',
-        text: 'Welcome to STARLINE AI ASSISTANT. Your intelligent adventure planning partner. How can I help you today?'
+        text: "Hello! Welcome to STARLINE AI ASSISTANT. I'm your intelligent AI assistant. Ask me anything, and I'll help you understand, solve problems and explore information."
     };
 
     function escapeHtml(str) {
@@ -30,70 +31,153 @@
             .replace(/'/g, '&#39;');
     }
 
-    function formatInlineMarkdown(text) {
+    function formatInlineMarkdown(escapedText) {
         const placeholders = [];
-        let result = String(text || '').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
+        let result = String(escapedText || '');
+
+        // Preserve inline code spans before bold/italic/link parsing
+        result = result.replace(/`([^`]+)`/g, (_, codeContent) => {
+            const idx = placeholders.length;
+            placeholders.push(`<code>${codeContent}</code>`);
+            return `__SL_INLINE_${idx}__`;
+        });
+
+        // Safe HTTPS/HTTP links only
+        result = result.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
             const idx = placeholders.length;
             placeholders.push(`<a href="${url}" target="_blank" rel="noopener noreferrer" class="chat-inline-link">${label}</a>`);
-            return `__SL_LINK_${idx}__`;
+            return `__SL_INLINE_${idx}__`;
         });
 
         result = result
             .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-            .replace(/`([^`]+)`/g, '<code>$1</code>')
-            .replace(/(\+91[-\s]?\d{4,5}[-\s]?\d{5,6})/g, '<a href="tel:$1" class="chat-inline-link">$1</a>');
+            .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
 
         placeholders.forEach((html, idx) => {
-            result = result.replace(`__SL_LINK_${idx}__`, html);
+            result = result.replace(`__SL_INLINE_${idx}__`, html);
         });
         return result;
     }
 
+    function isTableSeparatorLine(line) {
+        const trimmed = String(line || '').trim();
+        if (!trimmed.includes('|') || !trimmed.includes('-')) return false;
+        const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|');
+        return cells.length >= 2 && cells.every(c => /^\s*:?-{2,}:?\s*$/.test(c));
+    }
+
+    function splitTableRow(line) {
+        return String(line || '')
+            .trim()
+            .replace(/^\|/, '')
+            .replace(/\|$/, '')
+            .split('|')
+            .map(cell => cell.trim());
+    }
+
+    function renderMarkdownTable(headerCells, bodyRows) {
+        const headHtml = headerCells.map(c => `<th>${formatInlineMarkdown(escapeHtml(c))}</th>`).join('');
+        const bodyHtml = bodyRows.map(row => {
+            const tds = headerCells.map((_, idx) => `<td>${formatInlineMarkdown(escapeHtml(row[idx] || ''))}</td>`).join('');
+            return `<tr>${tds}</tr>`;
+        }).join('');
+
+        return `<div class="chat-table-wrap"><table class="chat-table"><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
+    }
+
     function formatMessageHtml(rawText) {
-        const escaped = escapeHtml(rawText || '');
-        const lines = escaped.split(/\r?\n/);
+        const codeBlocks = [];
+        const rawSource = String(rawText || '');
+
+        // Extract fenced code blocks first so internal lines are preserved verbatim
+        const withCodePlaceholders = rawSource.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\r?\n([\s\S]*?)```/g, (_, lang, codeBody) => {
+            const idx = codeBlocks.length;
+            const cleanLang = escapeHtml((lang || 'code').trim());
+            const cleanCode = escapeHtml(codeBody.replace(/\r?\n$/, ''));
+            codeBlocks.push(
+                `<div class="chat-code-block">` +
+                    `<div class="chat-code-header">` +
+                        `<span class="chat-code-lang">${cleanLang}</span>` +
+                        `<button type="button" class="chat-copy-code-btn">Copy code</button>` +
+                    `</div>` +
+                    `<pre class="chat-code-pre"><code>${cleanCode}</code></pre>` +
+                `</div>`
+            );
+            return `\n__SL_CODE_BLOCK_${idx}__\n`;
+        });
+
+        const lines = withCodePlaceholders.split(/\r?\n/);
         const htmlParts = [];
-        let inList = false;
+        let listType = null; // 'ul' | 'ol' | null
+
+        function closeList() {
+            if (listType) {
+                htmlParts.push(`</${listType}>`);
+                listType = null;
+            }
+        }
 
         for (let i = 0; i < lines.length; i++) {
-            const trimmed = lines[i].trim();
-            const headingMatch = trimmed.match(/^#{1,4}\s+(.+)$/);
+            const rawLine = lines[i];
+            const trimmed = rawLine.trim();
+
+            const codeMatch = trimmed.match(/^__SL_CODE_BLOCK_(\d+)__$/);
+            if (codeMatch) {
+                closeList();
+                htmlParts.push(codeBlocks[Number(codeMatch[1])] || '');
+                continue;
+            }
+
+            // Check for Markdown table (header row + separator row)
+            if (trimmed.includes('|') && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1])) {
+                closeList();
+                const headerCells = splitTableRow(rawLine);
+                const bodyRows = [];
+                i += 2;
+                while (i < lines.length && lines[i].trim().includes('|')) {
+                    bodyRows.push(splitTableRow(lines[i]));
+                    i++;
+                }
+                i--; // Step back once for outer loop increment
+                htmlParts.push(renderMarkdownTable(headerCells, bodyRows));
+                continue;
+            }
+
+            const escapedTrimmed = escapeHtml(trimmed);
+            const headingMatch = escapedTrimmed.match(/^#{1,4}\s+(.+)$/);
             const hrMatch = /^(\*{3,}|-{3,})$/.test(trimmed);
-            const bulletMatch = trimmed.match(/^(?:[-*•]|(\d+)\.)\s+(.+)$/);
+            const ulMatch = escapedTrimmed.match(/^[-*•]\s+(.+)$/);
+            const olMatch = escapedTrimmed.match(/^\d+\.\s+(.+)$/);
 
             if (headingMatch) {
-                if (inList) {
-                    htmlParts.push('</ul>');
-                    inList = false;
-                }
+                closeList();
                 htmlParts.push(`<div class="chat-heading">${formatInlineMarkdown(headingMatch[1])}</div>`);
             } else if (hrMatch) {
-                if (inList) {
-                    htmlParts.push('</ul>');
-                    inList = false;
-                }
+                closeList();
                 htmlParts.push('<hr class="chat-divider">');
-            } else if (bulletMatch) {
-                if (!inList) {
+            } else if (ulMatch) {
+                if (listType !== 'ul') {
+                    closeList();
                     htmlParts.push('<ul class="chat-list">');
-                    inList = true;
+                    listType = 'ul';
                 }
-                htmlParts.push(`<li>${formatInlineMarkdown(bulletMatch[2])}</li>`);
+                htmlParts.push(`<li>${formatInlineMarkdown(ulMatch[1])}</li>`);
+            } else if (olMatch) {
+                if (listType !== 'ol') {
+                    closeList();
+                    htmlParts.push('<ol class="chat-list">');
+                    listType = 'ol';
+                }
+                htmlParts.push(`<li>${formatInlineMarkdown(olMatch[1])}</li>`);
             } else {
-                if (inList) {
-                    htmlParts.push('</ul>');
-                    inList = false;
-                }
+                closeList();
                 if (trimmed !== '') {
-                    htmlParts.push(`<p class="chat-p">${formatInlineMarkdown(trimmed)}</p>`);
+                    htmlParts.push(`<p class="chat-p">${formatInlineMarkdown(escapedTrimmed)}</p>`);
                 }
             }
         }
 
-        if (inList) {
-            htmlParts.push('</ul>');
-        }
-
+        closeList();
         return htmlParts.join('');
     }
 
@@ -118,12 +202,18 @@
 
     function loadMessages() {
         try {
+            localStorage.removeItem(LEGACY_MESSAGES_KEY);
             const raw = localStorage.getItem(STORAGE_MESSAGES_KEY);
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (Array.isArray(parsed) && parsed.length > 0) {
                     const valid = parsed.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string' && !m.isTyping && !m.isError);
-                    if (valid.length > 0) return valid.slice(-MAX_STORED_MESSAGES);
+                    if (valid.length > 0) {
+                        if (valid[0].id === 'welcome') {
+                            valid[0].text = WELCOME_MESSAGE.text;
+                        }
+                        return valid.slice(-MAX_STORED_MESSAGES);
+                    }
                 }
             }
         } catch (e) {}
@@ -139,6 +229,36 @@
         } catch (e) {}
     }
 
+    /**
+     * Build clean, strictly alternating (user -> model) completed pairs before the active user question.
+     * Drops any orphaned user messages lacking an assistant reply so earlier prompts never bleed into the latest question.
+     */
+    function buildHistoryForApi(msgs, endIndexExclusive) {
+        const subset = (msgs || []).slice(0, endIndexExclusive);
+        const candidates = subset.filter(m =>
+            m &&
+            (m.role === 'user' || m.role === 'assistant') &&
+            typeof m.text === 'string' &&
+            m.text.trim() !== '' &&
+            !m.isTyping &&
+            !m.isError &&
+            m.id !== 'welcome'
+        );
+
+        const paired = [];
+        for (let i = 0; i < candidates.length - 1; i++) {
+            const cur = candidates[i];
+            const next = candidates[i + 1];
+            if (cur.role === 'user' && next.role === 'assistant') {
+                paired.push({ role: 'user', text: cur.text.trim() });
+                paired.push({ role: 'model', text: next.text.trim() });
+                i++; // Advance past the paired assistant turn
+            }
+        }
+
+        return paired.slice(-MAX_HISTORY_TO_SEND);
+    }
+
     function resolvePrimaryChatUrl() {
         if (window.STARLINE_CONFIG && typeof window.STARLINE_CONFIG.getChatEndpointInfo === 'function') {
             const info = window.STARLINE_CONFIG.getChatEndpointInfo();
@@ -147,14 +267,6 @@
             }
         }
         return RENDER_CHAT_API_URL;
-    }
-
-    function buildDynamicWhatsAppHref(msgs) {
-        const userMsgs = (msgs || []).filter(m => m && m.role === 'user').map(m => m.text).slice(-4).join(' | ');
-        const text = userMsgs
-            ? `Hello Starline Adventures, I was planning on STARLINE AI ASSISTANT and would like to discuss: ${userMsgs.slice(0, 300)}`
-            : 'Hello Starline Adventures, I would like to discuss an adventure project.';
-        return `https://wa.me/919424904000?text=${encodeURIComponent(text)}`;
     }
 
     function extractReplyText(data) {
@@ -279,6 +391,7 @@
     async function postToBackend(url, payload, signal) {
         const res = await fetch(url, {
             method: 'POST',
+            cache: 'no-store',
             headers: {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json'
@@ -320,11 +433,12 @@
         const sidebarBackdrop = document.getElementById('sidebar-backdrop');
         const mobileSidebarToggle = document.getElementById('mobile-sidebar-toggle');
         const sidebarCloseBtn = document.getElementById('sidebar-close-btn');
-        const sidebarWaLink = document.getElementById('sidebar-wa-link');
 
         let sessionId = getOrCreateSessionId();
         let messages = loadMessages();
         let isSending = false;
+        let activeRequestId = 0;
+        let activeController = null;
         let lastSubmittedText = '';
         let lastSubmittedAt = 0;
 
@@ -375,7 +489,7 @@
             if (chatInput) {
                 chatInput.disabled = sending;
             }
-            document.querySelectorAll('.sidebar-prompt-btn, .prompt-card').forEach(btn => {
+            document.querySelectorAll('.sidebar-prompt-btn, .prompt-card, .msg-regenerate-btn').forEach(btn => {
                 btn.disabled = sending;
             });
         }
@@ -386,13 +500,25 @@
             welcomePromptsSection.hidden = hasUserMessages;
         }
 
+        function findLatestAssistantIndex() {
+            for (let i = messages.length - 1; i >= 0; i--) {
+                const m = messages[i];
+                if (m && m.role === 'assistant' && !m.isTyping && !m.isError && m.id !== 'welcome') {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         function renderMessages() {
             if (!messagesEl) return;
+
+            const latestAssistantIdx = findLatestAssistantIndex();
 
             messagesEl.innerHTML = messages.map((m, idx) => {
                 if (m.isTyping) {
                     return `
-                        <div class="msg-row msg-row--assistant" aria-label="STARLINE AI ASSISTANT is typing">
+                        <div class="msg-row msg-row--assistant" aria-label="STARLINE AI ASSISTANT is thinking">
                             <div class="msg-avatar msg-avatar--assistant" aria-hidden="true">AI</div>
                             <div class="msg-bubble-wrap">
                                 <div class="typing-bubble">
@@ -432,16 +558,19 @@
                     `;
                 }
 
-                const showCopy = m.id !== 'welcome';
+                const showActions = m.id !== 'welcome';
+                const showRegenerate = showActions && idx === latestAssistantIdx;
                 return `
                     <div class="msg-row msg-row--assistant">
                         <div class="msg-avatar msg-avatar--assistant" aria-hidden="true">AI</div>
                         <div class="msg-bubble-wrap">
                             <div class="msg-bubble msg-bubble--assistant">${formatMessageHtml(m.text)}</div>
-                            ${showCopy ? `
+                            ${showActions ? `
                                 <div class="msg-meta">
-                                    <span>STARLINE AI ASSISTANT</span>
-                                    <button type="button" class="msg-copy-btn" data-copy-idx="${idx}">Copy</button>
+                                    <span class="msg-meta-label">STARLINE AI ASSISTANT</span>
+                                    <span class="msg-meta-sep" aria-hidden="true">&middot;</span>
+                                    <button type="button" class="msg-action-btn msg-copy-btn" data-copy-idx="${idx}">Copy</button>
+                                    ${showRegenerate ? `<button type="button" class="msg-action-btn msg-regenerate-btn" data-regen-idx="${idx}" ${isSending ? 'disabled' : ''}>Regenerate</button>` : ''}
                                 </div>
                             ` : ''}
                         </div>
@@ -450,10 +579,6 @@
             }).join('');
 
             updateWelcomePromptsVisibility();
-
-            if (sidebarWaLink) {
-                sidebarWaLink.href = buildDynamicWhatsAppHref(messages);
-            }
 
             if (scrollRegion) {
                 requestAnimationFrame(() => {
@@ -491,16 +616,12 @@
                 }
             }
 
-            const historyForApi = messages
-                .slice(0, -1)
-                .filter(m => !m.isTyping && !m.isError && m.id !== 'welcome')
-                .slice(-MAX_HISTORY_TO_SEND)
-                .map(m => ({
-                    role: m.role === 'user' ? 'user' : 'model',
-                    text: m.text
-                }));
+            // Build strictly paired conversation turns preceding the active user message
+            const activeUserIdx = messages.length - 1;
+            const historyForApi = buildHistoryForApi(messages, activeUserIdx);
 
-            const typingId = 'typing_' + Date.now();
+            const reqId = ++activeRequestId;
+            const typingId = 'typing_' + now + '_' + reqId;
             messages.push({ id: typingId, role: 'assistant', text: '', isTyping: true });
             setSendingState(true);
             renderMessages();
@@ -513,15 +634,19 @@
 
             const primaryUrl = resolvePrimaryChatUrl();
             const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            activeController = controller;
             const timeoutId = controller ? setTimeout(() => controller.abort(), 65000) : null;
 
             try {
                 const primaryResult = await postToBackend(primaryUrl, payload, controller ? controller.signal : undefined);
+                if (reqId !== activeRequestId) return;
+
                 let evaluated = evaluateBackendResult(primaryResult);
 
                 if (evaluated.status !== 'success' && evaluated.shouldFallbackToRender && primaryUrl !== RENDER_CHAT_API_URL) {
                     try {
                         const renderResult = await postToBackend(RENDER_CHAT_API_URL, payload, controller ? controller.signal : undefined);
+                        if (reqId !== activeRequestId) return;
                         evaluated = evaluateBackendResult(renderResult);
                     } catch (fallbackErr) {
                         if (fallbackErr && fallbackErr.name === 'AbortError') {
@@ -531,13 +656,16 @@
                 }
 
                 if (timeoutId) clearTimeout(timeoutId);
+                if (reqId !== activeRequestId) return;
+
                 messages = messages.filter(m => m.id !== typingId);
 
                 if (evaluated.status === 'success' && evaluated.reply) {
                     messages.push({
                         id: 'a_' + Date.now(),
                         role: 'assistant',
-                        text: evaluated.reply
+                        text: evaluated.reply,
+                        requestQuestion: cleanText
                     });
                 } else {
                     messages.push({
@@ -549,22 +677,28 @@
                     });
                 }
             } catch (err) {
+                if (reqId !== activeRequestId) return;
+
                 let fallbackEvaluated = null;
                 if (primaryUrl !== RENDER_CHAT_API_URL && !(err && err.name === 'AbortError')) {
                     try {
                         const fallback = await postToBackend(RENDER_CHAT_API_URL, payload, controller ? controller.signal : undefined);
+                        if (reqId !== activeRequestId) return;
                         fallbackEvaluated = evaluateBackendResult(fallback);
                     } catch (fallbackErr) {}
                 }
 
                 if (timeoutId) clearTimeout(timeoutId);
+                if (reqId !== activeRequestId) return;
+
                 messages = messages.filter(m => m.id !== typingId);
 
                 if (fallbackEvaluated && fallbackEvaluated.status === 'success' && fallbackEvaluated.reply) {
                     messages.push({
                         id: 'a_' + Date.now(),
                         role: 'assistant',
-                        text: fallbackEvaluated.reply
+                        text: fallbackEvaluated.reply,
+                        requestQuestion: cleanText
                     });
                 } else if (fallbackEvaluated && fallbackEvaluated.errorMessage) {
                     messages.push({
@@ -587,20 +721,33 @@
                     });
                 }
             } finally {
-                setSendingState(false);
-                saveMessages(messages);
-                renderMessages();
-                if (chatInput && !chatInput.disabled) {
-                    chatInput.focus();
+                if (timeoutId) clearTimeout(timeoutId);
+                if (activeController === controller) {
+                    activeController = null;
+                }
+                if (reqId === activeRequestId) {
+                    setSendingState(false);
+                    saveMessages(messages);
+                    renderMessages();
+                    if (chatInput && !chatInput.disabled) {
+                        chatInput.focus();
+                    }
                 }
             }
         }
 
         function performClearChat() {
+            activeRequestId++;
+            if (activeController) {
+                try { activeController.abort(); } catch (e) {}
+                activeController = null;
+            }
+            setSendingState(false);
             sessionId = generateSessionId();
             try {
                 localStorage.setItem(STORAGE_SESSION_KEY, sessionId);
                 localStorage.removeItem(STORAGE_MESSAGES_KEY);
+                localStorage.removeItem(LEGACY_MESSAGES_KEY);
             } catch (e) {}
             messages = [{ ...WELCOME_MESSAGE }];
             lastSubmittedText = '';
@@ -655,6 +802,42 @@
                 const item = messages[idx];
                 if (item && item.retryText) {
                     sendMessage(item.retryText, { isRetry: true });
+                }
+                return;
+            }
+
+            const regenBtn = e.target.closest('.msg-regenerate-btn');
+            if (regenBtn && !isSending) {
+                const idx = Number(regenBtn.getAttribute('data-regen-idx'));
+                const item = messages[idx];
+                let questionText = item && item.requestQuestion ? item.requestQuestion : '';
+                if (!questionText) {
+                    for (let j = idx - 1; j >= 0; j--) {
+                        if (messages[j] && messages[j].role === 'user' && messages[j].text) {
+                            questionText = messages[j].text;
+                            break;
+                        }
+                    }
+                }
+                if (questionText) {
+                    // Remove the assistant response being regenerated and re-query its paired user question
+                    messages = messages.slice(0, idx);
+                    sendMessage(questionText, { isRetry: true });
+                }
+                return;
+            }
+
+            const copyCodeBtn = e.target.closest('.chat-copy-code-btn');
+            if (copyCodeBtn) {
+                const block = copyCodeBtn.closest('.chat-code-block');
+                const codeEl = block ? block.querySelector('pre code') : null;
+                if (codeEl && navigator.clipboard) {
+                    navigator.clipboard.writeText(codeEl.textContent || '').then(() => {
+                        copyCodeBtn.textContent = 'Copied';
+                        setTimeout(() => {
+                            copyCodeBtn.textContent = 'Copy code';
+                        }, 1600);
+                    }).catch(() => {});
                 }
                 return;
             }
