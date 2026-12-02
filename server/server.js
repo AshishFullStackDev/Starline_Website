@@ -1542,12 +1542,12 @@ function generateRideSvg(imageName) {
 
 // Static assets: css, js, logos with optimal browser caching
 app.use('/css', express.static(path.join(ROOT_DIR, 'css'), {
-  maxAge: '7d',
+  maxAge: 0,
   etag: true,
   lastModified: true,
   dotfiles: 'ignore',
   setHeaders: (res) => {
-    res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   }
 }));
 
