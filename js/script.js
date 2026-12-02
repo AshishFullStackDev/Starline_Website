@@ -1456,14 +1456,6 @@ function updateNavActiveStates() {
     // Check direct nav links
     directNavLinks.forEach(link => {
         if (link.classList.contains('nav-cta-btn')) return;
-        if (link.classList.contains('nav-ai-btn')) {
-            const isAiPage = path.includes('/ai-assistant');
-            link.classList.toggle('active', isAiPage);
-            link.classList.toggle('current-page', isAiPage);
-            if (isAiPage) link.setAttribute('aria-current', 'page');
-            else link.removeAttribute('aria-current');
-            return;
-        }
         const href = (link.getAttribute('href') || '').split('#')[0];
         const hrefFile = href.split('/').pop() || 'index.html';
 
@@ -3713,67 +3705,7 @@ window.closeQuoteModal = closeQuoteModal;
 })();
 
 /* ============================================================
-   STARLINE AI CHATBOT LOADER (Rebuilt v3 -> js/chatbot.js)
-   ============================================================ */
-(function loadStarlineChatbotModule() {
-    if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    if (window.__starlineChatbotV3Initialized || window.__starlineChatbotLoaderRan) return;
-    window.__starlineChatbotLoaderRan = true;
-
-    function getJsBaseDir() {
-        try {
-            const scripts = document.querySelectorAll('script[src]');
-            for (let i = 0; i < scripts.length; i++) {
-                const src = scripts[i].getAttribute('src') || '';
-                if (/js\/script\.js(\?|$)/i.test(src)) {
-                    return src.replace(/script\.js(\?.*)?$/i, '');
-                }
-            }
-        } catch (e) {}
-        return (window.location && window.location.pathname && window.location.pathname.includes('/product/'))
-            ? '../js/'
-            : 'js/';
-    }
-
-    function appendScriptOnce(src, onload) {
-        const cleanSrc = src.split('?')[0];
-        const existing = Array.from(document.querySelectorAll('script[src]')).some(s => {
-            const cur = (s.getAttribute('src') || '').split('?')[0];
-            return cur === cleanSrc || cur.endsWith('/' + cleanSrc);
-        });
-        if (existing) {
-            if (typeof onload === 'function') onload();
-            return;
-        }
-        const el = document.createElement('script');
-        el.src = src;
-        el.defer = true;
-        if (typeof onload === 'function') {
-            el.onload = onload;
-        }
-        document.body.appendChild(el);
-    }
-
-    function boot() {
-        const base = getJsBaseDir();
-        if (typeof window.STARLINE_CONFIG === 'undefined') {
-            appendScriptOnce(base + 'config.js?v=3.0', function () {
-                appendScriptOnce(base + 'chatbot.js?v=3.0');
-            });
-        } else {
-            appendScriptOnce(base + 'chatbot.js?v=3.0');
-        }
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', boot);
-    } else {
-        boot();
-    }
-})();
-
-/* ============================================================
-   STARLINE AI ASSISTANT DEDICATED PAGE NAVIGATION & FLOATING CTA
+   STARLINE AI ASSISTANT FLOATING ENTRY BUTTON
    Links to independent page: /ai-assistant/
    ============================================================ */
 (function initStarlineAiAssistantEntry() {
@@ -3781,23 +3713,6 @@ window.closeQuoteModal = closeQuoteModal;
     if (window.location && window.location.pathname && window.location.pathname.includes('/ai-assistant')) return;
 
     function mountEntry() {
-        const navMenu = document.querySelector('.nav-menu');
-        if (navMenu && !navMenu.querySelector('.nav-ai-btn')) {
-            const aiNavBtn = document.createElement('a');
-            aiNavBtn.href = '/ai-assistant/';
-            aiNavBtn.className = 'nav-ai-btn';
-            aiNavBtn.textContent = 'STARLINE AI ASSISTANT';
-            aiNavBtn.addEventListener('click', () => {
-                if (typeof closeMobileMenu === 'function') closeMobileMenu();
-            });
-            const ctaBtn = navMenu.querySelector('.nav-cta-btn');
-            if (ctaBtn) {
-                navMenu.insertBefore(aiNavBtn, ctaBtn);
-            } else {
-                navMenu.appendChild(aiNavBtn);
-            }
-        }
-
         if (!document.querySelector('.starline-ai-assistant-float')) {
             const floatBtn = document.createElement('a');
             floatBtn.href = '/ai-assistant/';
