@@ -47,14 +47,14 @@ function RequireAuth({ children }: { children: React.ReactElement }) {
 }
 
 function PublicAuthOnly({ children }: { children: React.ReactElement }) {
-  const { user, loading } = useAuth();
+  const { user, loading, authPending } = useAuth();
   const location = useLocation();
 
   if (loading) {
     return <AuthLoadingScreen />;
   }
 
-  if (user) {
+  if (user && !authPending) {
     const rawFrom = (location.state as { from?: string } | null)?.from;
     const fromPath =
       typeof rawFrom === 'string' && rawFrom.startsWith('/') && !AUTH_ROUTES.has(rawFrom.split('?')[0])

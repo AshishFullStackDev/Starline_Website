@@ -1,7 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Award, CheckCircle2, Flame, LogOut, Save, ShieldCheck, Trophy, User } from 'lucide-react';
+import {
+  Award,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Flame,
+  KeyRound,
+  LogOut,
+  Mail,
+  Save,
+  ShieldCheck,
+  Trophy,
+  User
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { getFriendlyAuthError } from '../utils/authErrors';
 
 export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | 'register' }) {
   const {
@@ -15,6 +29,7 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
     loginWithGoogle,
     loginWithEmail,
     registerStudent,
+    resetPassword,
     logout,
     saveClassAndName,
   } = useAuth();
@@ -28,13 +43,16 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
       ? 'login'
       : initialTab;
 
-  const [authTab, setAuthTab] = useState<'login' | 'register'>(resolvedTab);
+  const [authTab, setAuthTab] = useState<'login' | 'register' | 'reset'>(resolvedTab);
   const [nameInput, setNameInput] = useState('');
   const [schoolInput, setSchoolInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [regClass, setRegClass] = useState<number>(8);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authErrorCode, setAuthErrorCode] = useState<string>('');
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [editName, setEditName] = useState('');
@@ -45,6 +63,8 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
   useEffect(() => {
     setAuthTab(resolvedTab);
     setAuthError(null);
+    setAuthErrorCode('');
+    setResetNotice(null);
   }, [resolvedTab]);
 
   useEffect(() => {
@@ -59,13 +79,24 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
     }
   }, [profile]);
 
+  const switchAuthTab = (nextTab: 'login' | 'register' | 'reset') => {
+    setAuthTab(nextTab);
+    setAuthError(null);
+    setAuthErrorCode('');
+    setResetNotice(null);
+  };
+
   const handleGoogle = async () => {
     setAuthError(null);
+    setAuthErrorCode('');
+    setResetNotice(null);
     setBusy(true);
     try {
       await loginWithGoogle();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google sign-in failed.');
+      const friendly = getFriendlyAuthError(err, 'google');
+      setAuthError(friendly.message);
+      setAuthErrorCode(friendly.code);
     } finally {
       setBusy(false);
     }
@@ -74,23 +105,42 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    setAuthErrorCode('');
+    setResetNotice(null);
     setBusy(true);
     try {
       if (authTab === 'login') {
         await loginWithEmail(emailInput, passwordInput);
-      } else {
+      } else if (authTab === 'register') {
         if (nameInput.trim().length < 2) {
           throw new Error('Please enter your full name or nickname (min 2 characters).');
         }
         await registerStudent(nameInput, emailInput, passwordInput, regClass, schoolInput);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      if (msg.includes('operation-not-allowed')) {
-        setAuthError('Email/Password sign-in is not yet enabled in Firebase Console. You can sign in instantly using Google above!');
-      } else {
-        setAuthError(msg);
-      }
+      const friendly = getFriendlyAuthError(err, authTab === 'register' ? 'register' : 'login');
+      setAuthError(friendly.message);
+      setAuthErrorCode(friendly.code);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthErrorCode('');
+    setResetNotice(null);
+    setBusy(true);
+    try {
+      await resetPassword(emailInput);
+      setResetNotice(
+        `Password reset email sent to ${emailInput.trim()}. Please check your inbox and spam folder for the reset link. (If you originally registered with Google, use "Continue with Google" above.)`
+      );
+    } catch (err) {
+      const friendly = getFriendlyAuthError(err, 'reset');
+      setAuthError(friendly.message);
+      setAuthErrorCode(friendly.code);
     } finally {
       setBusy(false);
     }
@@ -115,17 +165,26 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
   }
 
   if (!user) {
+    const showLoginHelpers =
+      authTab === 'login' &&
+      (authErrorCode === 'auth/invalid-credential' ||
+        authErrorCode === 'auth/invalid-login-credentials' ||
+        authErrorCode === 'auth/wrong-password' ||
+        authErrorCode === 'auth/user-not-found');
+
     return (
       <div className="max-w-lg mx-auto rounded-3xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="text-center space-y-2">
           <div className="w-12 h-12 rounded-2xl bg-[#FFEBD6] text-[#E8771F] flex items-center justify-center mx-auto">
-            <User className="w-6 h-6" />
+            {authTab === 'reset' ? <KeyRound className="w-6 h-6" /> : <User className="w-6 h-6" />}
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1A1A1A] dark:text-white">
-            Player &amp; Student Account
+            {authTab === 'reset' ? 'Reset Your Password' : 'Player & Student Account'}
           </h1>
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            Save quiz history, track Daily IST Streaks, unlock all 8 badges, and represent your school on the live Leaderboard.
+            {authTab === 'reset'
+              ? 'Enter your registered email address and Firebase will send you a secure password reset link.'
+              : 'Save quiz history, track Daily IST Streaks, unlock all 8 badges, and represent your school on the live Leaderboard.'}
           </p>
         </div>
 
@@ -148,16 +207,18 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
         <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-900">
           <button
             type="button"
-            onClick={() => { setAuthTab('login'); setAuthError(null); }}
+            onClick={() => switchAuthTab('login')}
             className={`py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-              authTab === 'login' ? 'bg-white dark:bg-[#222222] text-[#E8771F] shadow-sm' : 'text-neutral-600 dark:text-neutral-400'
+              authTab === 'login' || authTab === 'reset'
+                ? 'bg-white dark:bg-[#222222] text-[#E8771F] shadow-sm'
+                : 'text-neutral-600 dark:text-neutral-400'
             }`}
           >
             Login
           </button>
           <button
             type="button"
-            onClick={() => { setAuthTab('register'); setAuthError(null); }}
+            onClick={() => switchAuthTab('register')}
             className={`py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
               authTab === 'register' ? 'bg-white dark:bg-[#222222] text-[#E8771F] shadow-sm' : 'text-neutral-600 dark:text-neutral-400'
             }`}
@@ -166,101 +227,193 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
           </button>
         </div>
 
-        <form onSubmit={handleEmailSubmit} className="space-y-4">
-          {authTab === 'register' && (
-            <>
-              <div>
-                <label htmlFor="reg-name" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-                  Display Name
-                </label>
-                <input
-                  id="reg-name"
-                  type="text"
-                  required
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="e.g., Aarav Patil"
-                  className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
-                />
+        {authTab === 'reset' ? (
+          <form onSubmit={handleResetSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="reset-email" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                Account Email Address
+              </label>
+              <input
+                id="reset-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="player@example.com"
+                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+              />
+            </div>
+
+            {authError && (
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                {authError}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            )}
+
+            {resetNotice && (
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-700 dark:text-emerald-300 flex items-start gap-2">
+                <Mail className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{resetNotice}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full py-3 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] text-white font-display font-bold text-sm transition-colors cursor-pointer"
+            >
+              {busy ? 'Sending Reset Link...' : 'Send Password Reset Email'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchAuthTab('login')}
+              className="w-full py-2 text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:text-[#E8771F] cursor-pointer"
+            >
+              ← Back to Sign In
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleEmailSubmit} className="space-y-4">
+            {authTab === 'register' && (
+              <>
                 <div>
-                  <label htmlFor="reg-class" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-                    Class Selection
-                  </label>
-                  <select
-                    id="reg-class"
-                    value={regClass}
-                    onChange={(e) => setRegClass(Number(e.target.value))}
-                    className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
-                  >
-                    {[5, 6, 7, 8, 9, 10].map((cls) => (
-                      <option key={cls} value={cls}>Class {cls}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="reg-school" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-                    School (Optional)
+                  <label htmlFor="reg-name" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                    Display Name
                   </label>
                   <input
-                    id="reg-school"
+                    id="reg-name"
                     type="text"
-                    value={schoolInput}
-                    onChange={(e) => setSchoolInput(e.target.value)}
-                    placeholder="e.g., Fergusson High"
+                    required
+                    minLength={2}
+                    autoComplete="name"
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    placeholder="e.g., Aarav Patil"
                     className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
                   />
                 </div>
-              </div>
-            </>
-          )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="reg-class" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                      Class Selection
+                    </label>
+                    <select
+                      id="reg-class"
+                      value={regClass}
+                      onChange={(e) => setRegClass(Number(e.target.value))}
+                      className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+                    >
+                      {[5, 6, 7, 8, 9, 10].map((cls) => (
+                        <option key={cls} value={cls}>Class {cls}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="reg-school" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                      School (Optional)
+                    </label>
+                    <input
+                      id="reg-school"
+                      type="text"
+                      value={schoolInput}
+                      onChange={(e) => setSchoolInput(e.target.value)}
+                      placeholder="e.g., Fergusson High"
+                      className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
 
-          <div>
-            <label htmlFor="auth-email" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-              Email Address
-            </label>
-            <input
-              id="auth-email"
-              type="email"
-              required
-              value={emailInput}
-              onChange={(e) => setEmailInput(e.target.value)}
-              placeholder="player@example.com"
-              className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="auth-password" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-              Password
-            </label>
-            <input
-              id="auth-password"
-              type="password"
-              required
-              minLength={6}
-              value={passwordInput}
-              onChange={(e) => setPasswordInput(e.target.value)}
-              placeholder="Minimum 6 characters"
-              className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
-            />
-          </div>
-
-          {authError && (
-            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
-              {authError}
+            <div>
+              <label htmlFor="auth-email" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                Email Address
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="player@example.com"
+                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+              />
             </div>
-          )}
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full py-3 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] text-white font-display font-bold text-sm transition-colors cursor-pointer"
-          >
-            {busy ? 'Please wait...' : authTab === 'login' ? 'Sign In' : 'Create Player Account'}
-          </button>
-        </form>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="auth-password" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                  Password
+                </label>
+                {authTab === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => switchAuthTab('reset')}
+                    className="text-xs font-semibold text-[#E8771F] hover:text-[#FF4500] cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  autoComplete={authTab === 'login' ? 'current-password' : 'new-password'}
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 pr-10 text-sm text-[#1A1A1A] dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {authError && (
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 space-y-2">
+                <p>{authError}</p>
+                {showLoginHelpers && (
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => switchAuthTab('reset')}
+                      className="font-bold underline hover:text-red-900 dark:hover:text-red-100 cursor-pointer"
+                    >
+                      Reset Password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchAuthTab('register')}
+                      className="font-bold underline hover:text-red-900 dark:hover:text-red-100 cursor-pointer"
+                    >
+                      Create New Account
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full py-3 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] text-white font-display font-bold text-sm transition-colors cursor-pointer"
+            >
+              {busy ? 'Please wait...' : authTab === 'login' ? 'Sign In' : 'Create Player Account'}
+            </button>
+          </form>
+        )}
       </div>
     );
   }
