@@ -20,8 +20,68 @@ import {
   VenueMeta
 } from '../types';
 
+const DEFAULT_PRODUCTION_BACKEND_URL = 'https://starline-website.onrender.com';
+
+export function getQuizApiBaseUrl(): string {
+  const envBase = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_QUIZ_API_BASE;
+  if (envBase && envBase.trim()) {
+    return envBase.trim().replace(/\/+$/, '');
+  }
+
+  if (typeof window === 'undefined') return '';
+
+  const win = window as unknown as { __STARLINE_BACKEND_URL__?: string };
+  if (win.__STARLINE_BACKEND_URL__ && win.__STARLINE_BACKEND_URL__.trim()) {
+    return win.__STARLINE_BACKEND_URL__.trim().replace(/\/+$/, '');
+  }
+
+  const hostname = (window.location.hostname || '').toLowerCase();
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    return window.location.port === '3000' ? '' : 'http://localhost:3000';
+  }
+
+  if (
+    hostname.endsWith('.run.app') ||
+    hostname.endsWith('.googleusercontent.com') ||
+    hostname.endsWith('.onrender.com')
+  ) {
+    return '';
+  }
+
+  // Static hosts (GitHub Pages starlineadventure.com, *.github.io, Firebase Hosting)
+  return DEFAULT_PRODUCTION_BACKEND_URL;
+}
+
+export function resolveApiUrl(pathOrUrl: string): string {
+  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
+  const base = getQuizApiBaseUrl();
+  if (!base) return pathOrUrl;
+  const cleanPath = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
+  return `${base}${cleanPath}`;
+}
+
+export function resolveBackendAssetUrl(url: string): string {
+  if (!url) return url;
+  if (/^https?:\/\//i.test(url) || url.startsWith('data:') || url.startsWith('blob:')) return url;
+  if (url.startsWith('/api/')) {
+    return resolveApiUrl(url);
+  }
+  return url;
+}
+
+export function getQuizWsUrl(): string {
+  const base = getQuizApiBaseUrl();
+  if (base) {
+    const parsed = new URL(base);
+    const proto = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${proto}//${parsed.host}/ws/quiz-arena`;
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}/ws/quiz-arena`;
+}
+
 async function apiJson<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(url, options);
+  const res = await fetch(resolveApiUrl(url), options);
   const data = await res.json().catch(() => ({ ok: false, error: 'Invalid server response' }));
   if (!res.ok || data.ok === false) {
     throw new Error(data.error || `Request failed with status ${res.status}`);

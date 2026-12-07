@@ -2,6 +2,33 @@
   "firestore": {
     "rules": "firestore.rules"
   },
+  "hosting": {
+    "public": "..",
+    "ignore": [
+      "firebase.json",
+      "firebase-applet-config.json",
+      "firebase-blueprint.json",
+      "firestore.rules",
+      "**/.*",
+      "**/node_modules/**",
+      "server/**",
+      "server.js",
+      "functions/**",
+      "quiz-arena-src/**",
+      "scripts/**",
+      "firebase/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/quiz-arena",
+        "destination": "/quiz-arena/index.html"
+      },
+      {
+        "source": "/quiz-arena/**",
+        "destination": "/quiz-arena/index.html"
+      }
+    ]
+  },
   "functions": [
     {
       "source": "functions",

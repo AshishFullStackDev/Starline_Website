@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, RotateCcw, ImageOff } from 'lucide-react';
+import { resolveBackendAssetUrl } from '../api/quizApi';
 
 interface QuizVisualCardProps {
   imageUrl?: string;
@@ -552,7 +553,7 @@ export function QuizVisualCard({
         <div className="rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900">
           {!imgError ? (
             <img
-              src={imageUrl}
+              src={resolveBackendAssetUrl(imageUrl)}
               alt="Visual identification challenge"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}

@@ -51,9 +51,13 @@ export function App() {
                   <Route path="/venues" element={<VenuesPage />} />
                   <Route path="/venue/:slug" element={<VenuePlayPage />} />
 
-                  {/* Rankings, Account & Admin */}
+                  {/* Rankings, Account, Login/Register & Admin */}
                   <Route path="/leaderboard" element={<LeaderboardPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/login" element={<ProfilePage initialTab="login" />} />
+                  <Route path="/signin" element={<ProfilePage initialTab="login" />} />
+                  <Route path="/register" element={<ProfilePage initialTab="register" />} />
+                  <Route path="/signup" element={<ProfilePage initialTab="register" />} />
                   <Route path="/admin" element={<AdminPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>

@@ -3,6 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      var l = window.location;
+      var params = new URLSearchParams(l.search || '');
+      var redirect = params.get('p');
+      if (redirect) {
+        params.delete('p');
+        var target = '/quiz-arena' + (redirect.charAt(0) === '/' ? redirect : '/' + redirect);
+        var rest = params.toString();
+        if (rest && target.indexOf('?') === -1) {
+          target += '?' + rest;
+        }
+        window.history.replaceState(null, '', target);
+      }
+    })();
+  </script>
   <title>Quiz Arena – Starline Adventures | Learn. Play. Explore. Win.</title>
   <meta name="description" content="Play 1,100+ verified questions across 6 arenas: Education (Classes 5–10), Resort & Hotel, Agro Tourism, Adventure Park, General Knowledge, and Fun & Entertainment with live Multiplayer, Tournaments & Venue QR Play." />
   <link rel="canonical" href="https://starlineadventure.com/quiz-arena/" />

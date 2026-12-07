@@ -1,6 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+      (function () {
+        var l = window.location;
+        var path = l.pathname || '';
+        if (
+          (path === '/quiz-arena' || path.indexOf('/quiz-arena/') === 0) &&
+          !/\.(?:js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|json|xml|txt)$/i.test(path)
+        ) {
+          var params = new URLSearchParams(l.search || '');
+          if (params.has('p')) return;
+          var sub = path.slice('/quiz-arena'.length) || '/';
+          if (sub.charAt(0) !== '/') sub = '/' + sub;
+          l.replace('/quiz-arena/?p=' + encodeURIComponent(sub + l.search + l.hash));
+        }
+      })();
+    </script>
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-589FEQNWP9"></script>
     <script>

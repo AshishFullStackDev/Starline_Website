@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Award, CheckCircle2, Flame, LogOut, Save, ShieldCheck, Trophy, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-export function ProfilePage() {
+export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | 'register' }) {
   const {
     user,
     profile,
@@ -19,7 +19,16 @@ export function ProfilePage() {
     saveClassAndName,
   } = useAuth();
 
-  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [searchParams] = useSearchParams();
+  const queryTab = searchParams.get('tab');
+  const resolvedTab: 'login' | 'register' =
+    queryTab === 'register' || queryTab === 'signup'
+      ? 'register'
+      : queryTab === 'login' || queryTab === 'signin'
+      ? 'login'
+      : initialTab;
+
+  const [authTab, setAuthTab] = useState<'login' | 'register'>(resolvedTab);
   const [nameInput, setNameInput] = useState('');
   const [schoolInput, setSchoolInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
@@ -32,6 +41,11 @@ export function ProfilePage() {
   const [editSchool, setEditSchool] = useState('');
   const [editClass, setEditClass] = useState<number>(8);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAuthTab(resolvedTab);
+    setAuthError(null);
+  }, [resolvedTab]);
 
   useEffect(() => {
     document.title = 'Player Profile & Streaks | Quiz Arena – Starline Adventures';

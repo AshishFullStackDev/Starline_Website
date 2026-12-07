@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getQuizWsUrl } from '../api/quizApi';
 import { MultiplayerRoomState } from '../types';
 
 export function useMultiplayerSocket() {
@@ -38,8 +39,7 @@ export function useMultiplayerSocket() {
       wsRef.current = null;
     }
 
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${window.location.host}/ws/quiz-arena`;
+    const wsUrl = getQuizWsUrl();
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
 
