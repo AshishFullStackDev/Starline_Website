@@ -73,10 +73,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
       setUser(fbUser);
+      setLoading(false);
       if (fbUser) {
-        await refreshProfile();
+        void refreshProfile();
       } else {
         setProfile(null);
         setHistory([]);
@@ -84,7 +85,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAdminRole('none');
         setManagedVenues([]);
       }
-      setLoading(false);
     });
     return () => unsubscribe();
   }, [refreshProfile]);

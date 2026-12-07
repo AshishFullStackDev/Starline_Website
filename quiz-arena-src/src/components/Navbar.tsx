@@ -122,7 +122,7 @@ export function Navbar() {
             </Link>
           ) : (
             <Link
-              to="/profile"
+              to="/login"
               className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E8771F] hover:bg-[#FF4500] text-white text-sm font-semibold transition-colors whitespace-nowrap shadow-sm"
             >
               Sign In
@@ -158,7 +158,7 @@ export function Navbar() {
           <NavLink to="/leaderboard" onClick={() => setMobileOpen(false)} className={({ isActive }) => `block px-3 py-2.5 rounded-lg text-sm font-semibold ${isActive ? 'bg-[#FFEBD6]/60 text-[#E8771F]' : 'text-neutral-700 dark:text-neutral-200'}`}>
             Leaderboard
           </NavLink>
-          <NavLink to="/profile" onClick={() => setMobileOpen(false)} className={({ isActive }) => `block px-3 py-2.5 rounded-lg text-sm font-semibold ${isActive ? 'bg-[#FFEBD6]/60 text-[#E8771F]' : 'text-neutral-700 dark:text-neutral-200'}`}>
+          <NavLink to={user ? '/profile' : '/login'} onClick={() => setMobileOpen(false)} className={({ isActive }) => `block px-3 py-2.5 rounded-lg text-sm font-semibold ${isActive ? 'bg-[#FFEBD6]/60 text-[#E8771F]' : 'text-neutral-700 dark:text-neutral-200'}`}>
             {user ? `Profile (${profile?.displayName || 'Player'})` : 'Player Sign In / Register'}
           </NavLink>
           <NavLink to="/admin" onClick={() => setMobileOpen(false)} className={({ isActive }) => `flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-semibold ${isActive ? 'bg-[#FFEBD6]/60 text-[#E8771F]' : 'text-neutral-700 dark:text-neutral-200'}`}>
