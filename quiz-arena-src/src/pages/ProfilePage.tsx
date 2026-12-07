@@ -1,0 +1,488 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Award, CheckCircle2, Flame, LogOut, Save, ShieldCheck, Trophy, User } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+
+export function ProfilePage() {
+  const {
+    user,
+    profile,
+    history,
+    badgesCatalog,
+    isAdmin,
+    adminRole,
+    loading,
+    loginWithGoogle,
+    loginWithEmail,
+    registerStudent,
+    logout,
+    saveClassAndName,
+  } = useAuth();
+
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [nameInput, setNameInput] = useState('');
+  const [schoolInput, setSchoolInput] = useState('');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [regClass, setRegClass] = useState<number>(8);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [editName, setEditName] = useState('');
+  const [editSchool, setEditSchool] = useState('');
+  const [editClass, setEditClass] = useState<number>(8);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.title = 'Player Profile & Streaks | Quiz Arena – Starline Adventures';
+  }, []);
+
+  useEffect(() => {
+    if (profile) {
+      setEditName(profile.displayName || '');
+      setEditSchool(profile.schoolName || '');
+      setEditClass(profile.selectedClass || 8);
+    }
+  }, [profile]);
+
+  const handleGoogle = async () => {
+    setAuthError(null);
+    setBusy(true);
+    try {
+      await loginWithGoogle();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Google sign-in failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setBusy(true);
+    try {
+      if (authTab === 'login') {
+        await loginWithEmail(emailInput, passwordInput);
+      } else {
+        if (nameInput.trim().length < 2) {
+          throw new Error('Please enter your full name or nickname (min 2 characters).');
+        }
+        await registerStudent(nameInput, emailInput, passwordInput, regClass, schoolInput);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Authentication failed.';
+      if (msg.includes('operation-not-allowed')) {
+        setAuthError('Email/Password sign-in is not yet enabled in Firebase Console. You can sign in instantly using Google above!');
+      } else {
+        setAuthError(msg);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleProfileSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaveMessage(null);
+    setBusy(true);
+    try {
+      await saveClassAndName(editName, editClass, editSchool);
+      setSaveMessage('Profile updated successfully.');
+    } catch (err) {
+      setSaveMessage(err instanceof Error ? err.message : 'Could not update profile.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="h-64 rounded-2xl bg-neutral-100 dark:bg-neutral-800 animate-pulse max-w-4xl mx-auto" />;
+  }
+
+  if (!user) {
+    return (
+      <div className="max-w-lg mx-auto rounded-3xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="text-center space-y-2">
+          <div className="w-12 h-12 rounded-2xl bg-[#FFEBD6] text-[#E8771F] flex items-center justify-center mx-auto">
+            <User className="w-6 h-6" />
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1A1A1A] dark:text-white">
+            Player &amp; Student Account
+          </h1>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">
+            Save quiz history, track Daily IST Streaks, unlock all 8 badges, and represent your school on the live Leaderboard.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={handleGoogle}
+          className="w-full py-3 px-4 rounded-xl border border-neutral-300 dark:border-neutral-700 hover:border-[#E8771F] bg-white dark:bg-[#1A1A1A] text-[#1A1A1A] dark:text-white font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
+        >
+          <span className="w-5 h-5 rounded-full bg-[#E8771F] text-white text-xs font-bold flex items-center justify-center">G</span>
+          Continue with Google
+        </button>
+
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-neutral-200 dark:border-neutral-700" />
+          <span className="px-3 text-xs font-semibold text-neutral-400 uppercase">or Email</span>
+          <div className="flex-grow border-t border-neutral-200 dark:border-neutral-700" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-900">
+          <button
+            type="button"
+            onClick={() => { setAuthTab('login'); setAuthError(null); }}
+            className={`py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              authTab === 'login' ? 'bg-white dark:bg-[#222222] text-[#E8771F] shadow-sm' : 'text-neutral-600 dark:text-neutral-400'
+            }`}
+          >
+            Login
+          </button>
+          <button
+            type="button"
+            onClick={() => { setAuthTab('register'); setAuthError(null); }}
+            className={`py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              authTab === 'register' ? 'bg-white dark:bg-[#222222] text-[#E8771F] shadow-sm' : 'text-neutral-600 dark:text-neutral-400'
+            }`}
+          >
+            Quick Register
+          </button>
+        </div>
+
+        <form onSubmit={handleEmailSubmit} className="space-y-4">
+          {authTab === 'register' && (
+            <>
+              <div>
+                <label htmlFor="reg-name" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                  Display Name
+                </label>
+                <input
+                  id="reg-name"
+                  type="text"
+                  required
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  placeholder="e.g., Aarav Patil"
+                  className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="reg-class" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                    Class Selection
+                  </label>
+                  <select
+                    id="reg-class"
+                    value={regClass}
+                    onChange={(e) => setRegClass(Number(e.target.value))}
+                    className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+                  >
+                    {[5, 6, 7, 8, 9, 10].map((cls) => (
+                      <option key={cls} value={cls}>Class {cls}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="reg-school" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                    School (Optional)
+                  </label>
+                  <input
+                    id="reg-school"
+                    type="text"
+                    value={schoolInput}
+                    onChange={(e) => setSchoolInput(e.target.value)}
+                    placeholder="e.g., Fergusson High"
+                    className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
+          <div>
+            <label htmlFor="auth-email" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+              Email Address
+            </label>
+            <input
+              id="auth-email"
+              type="email"
+              required
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+              placeholder="player@example.com"
+              className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="auth-password" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+              Password
+            </label>
+            <input
+              id="auth-password"
+              type="password"
+              required
+              minLength={6}
+              value={passwordInput}
+              onChange={(e) => setPasswordInput(e.target.value)}
+              placeholder="Minimum 6 characters"
+              className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+            />
+          </div>
+
+          {authError && (
+            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+              {authError}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full py-3 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] text-white font-display font-bold text-sm transition-colors cursor-pointer"
+          >
+            {busy ? 'Please wait...' : authTab === 'login' ? 'Sign In' : 'Create Player Account'}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  const earnedBadges = new Set(profile?.badges || []);
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-8">
+      {/* Header Summary */}
+      <section className="rounded-3xl bg-[#1A1A1A] text-white p-6 sm:p-8 border border-neutral-800 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <div className="text-xs font-bold uppercase tracking-wider text-[#FFEBD6]">
+            Verified Player Profile · Class {profile?.selectedClass || 8}
+            {profile?.schoolName ? ` · ${profile.schoolName}` : ''}
+          </div>
+          <h1 className="font-display text-3xl font-extrabold mt-1">
+            {profile?.displayName || user.displayName || 'Player'}
+          </h1>
+          <p className="text-sm text-neutral-400 mt-1">{user.email}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E8771F] text-white text-xs font-bold"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                {adminRole === 'venue' ? 'Open Venue Admin Console' : 'Open Admin Console'}
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              Logout
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
+          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 text-center">
+            <div className="text-xs text-neutral-400">Total Points</div>
+            <div className="font-mono text-2xl font-extrabold text-[#E8771F] mt-1 tabular-nums">
+              {profile?.totalPoints ?? 0}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 text-center">
+            <div className="text-xs text-neutral-400">Best Score</div>
+            <div className="font-mono text-2xl font-extrabold text-white mt-1 tabular-nums">
+              {profile?.bestScore ?? 0}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 text-center">
+            <div className="text-xs text-neutral-400">Quizzes</div>
+            <div className="font-mono text-2xl font-extrabold text-[#FFEBD6] mt-1 tabular-nums">
+              {profile?.quizzesCompleted ?? 0}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 text-center">
+            <div className="text-xs text-neutral-400 flex items-center justify-center gap-1">
+              <Flame className="w-3.5 h-3.5 text-[#FF4500]" /> Streak
+            </div>
+            <div className="font-mono text-2xl font-extrabold text-emerald-400 mt-1 tabular-nums">
+              {profile?.dailyStreak ?? 0}d
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Profile Settings */}
+        <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6">
+          <h2 className="font-display text-xl font-bold text-[#1A1A1A] dark:text-white mb-4">
+            Edit Profile, School &amp; Class
+          </h2>
+          <form onSubmit={handleProfileSave} className="space-y-4">
+            <div>
+              <label htmlFor="edit-name" className="block text-xs font-semibold text-neutral-600 dark:text-neutral-300 mb-1">
+                Display Name
+              </label>
+              <input
+                id="edit-name"
+                type="text"
+                required
+                minLength={2}
+                maxLength={80}
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="edit-school" className="block text-xs font-semibold text-neutral-600 dark:text-neutral-300 mb-1">
+                School / Organization Name
+              </label>
+              <input
+                id="edit-school"
+                type="text"
+                maxLength={100}
+                value={editSchool}
+                onChange={(e) => setEditSchool(e.target.value)}
+                placeholder="Optional school name for School Leaderboard"
+                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="edit-class" className="block text-xs font-semibold text-neutral-600 dark:text-neutral-300 mb-1">
+                Active School Class
+              </label>
+              <select
+                id="edit-class"
+                value={editClass}
+                onChange={(e) => setEditClass(Number(e.target.value))}
+                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3.5 py-2.5 text-sm text-[#1A1A1A] dark:text-white"
+              >
+                {[5, 6, 7, 8, 9, 10].map((cls) => (
+                  <option key={cls} value={cls}>Class {cls} (Maharashtra Board)</option>
+                ))}
+              </select>
+            </div>
+
+            {saveMessage && (
+              <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                {saveMessage}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] text-white text-sm font-semibold cursor-pointer"
+            >
+              <Save className="w-4 h-4" />
+              Save Changes
+            </button>
+          </form>
+        </section>
+
+        {/* Achievement Badges */}
+        <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-display text-xl font-bold text-[#1A1A1A] dark:text-white flex items-center gap-2">
+              <Award className="w-5 h-5 text-[#E8771F]" />
+              Achievement Badges
+            </h2>
+            <span className="font-mono text-xs font-bold text-[#E8771F] tabular-nums">
+              {earnedBadges.size} / {badgesCatalog.length}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {badgesCatalog.map((b) => {
+              const unlocked = earnedBadges.has(b.id);
+              return (
+                <div
+                  key={b.id}
+                  className={`p-3.5 rounded-xl border flex items-start gap-3 ${
+                    unlocked
+                      ? 'border-[#E8771F] bg-[#FFEBD6]/45 dark:bg-[#E8771F]/15'
+                      : 'border-neutral-200 dark:border-neutral-800 opacity-55'
+                  }`}
+                >
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    unlocked ? 'bg-[#E8771F] text-white' : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-500'
+                  }`}>
+                    {unlocked ? <CheckCircle2 className="w-4 h-4" /> : <Trophy className="w-4 h-4" />}
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-[#1A1A1A] dark:text-white">{b.name}</div>
+                    <div className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">{b.description}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      {/* Previous Quiz History */}
+      <section className="rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 overflow-hidden">
+        <div className="p-6 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+          <h2 className="font-display text-xl font-bold text-[#1A1A1A] dark:text-white">
+            Previous Quiz History
+          </h2>
+          <Link to="/" className="text-xs font-semibold text-[#E8771F] hover:underline">
+            Play Another Arena →
+          </Link>
+        </div>
+
+        {history.length === 0 ? (
+          <div className="p-8 text-center text-sm text-neutral-500 dark:text-neutral-400">
+            No completed quizzes recorded on this account yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="bg-neutral-50 dark:bg-neutral-900/40 border-b border-neutral-200 dark:border-neutral-800 text-xs uppercase text-neutral-500 dark:text-neutral-400">
+                  <th className="py-3 px-5">Date</th>
+                  <th className="py-3 px-5">Arena</th>
+                  <th className="py-3 px-5">Mode</th>
+                  <th className="py-3 px-5">Score</th>
+                  <th className="py-3 px-5">Accuracy</th>
+                  <th className="py-3 px-5">Level</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                {history.map((item) => (
+                  <tr key={item.id}>
+                    <td className="py-3 px-5 text-xs text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
+                      {new Date(item.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
+                    </td>
+                    <td className="py-3 px-5 font-semibold text-[#1A1A1A] dark:text-white">
+                      {item.category}
+                      {item.classLevel ? ` (Class ${item.classLevel})` : ''}
+                    </td>
+                    <td className="py-3 px-5 capitalize text-neutral-600 dark:text-neutral-300">{item.mode.replace('-', ' ')}</td>
+                    <td className="py-3 px-5 font-mono font-bold text-[#E8771F] tabular-nums">
+                      {item.score}/{item.totalQuestions}
+                    </td>
+                    <td className="py-3 px-5 font-mono tabular-nums text-[#1A1A1A] dark:text-white">
+                      {item.percentage}%
+                    </td>
+                    <td className="py-3 px-5 text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+                      {item.performanceLevel}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

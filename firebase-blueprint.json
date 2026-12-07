@@ -5,251 +5,338 @@
       "description": "Contact and quote requests submitted by website visitors",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 128
-        },
-        "formType": {
-          "type": "string",
-          "maxLength": 64
-        },
-        "name": {
-          "type": "string",
-          "maxLength": 100
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 120
-        },
-        "phone": {
-          "type": "string",
-          "maxLength": 30
-        },
-        "company": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "location": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "product": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "message": {
-          "type": "string",
-          "maxLength": 2000
-        },
-        "status": {
-          "type": "string",
-          "maxLength": 30
-        },
-        "createdAt": {
-          "type": "string",
-          "maxLength": 64
-        },
-        "pageUrl": {
-          "type": "string",
-          "maxLength": 500
-        },
-        "referrer": {
-          "type": "string",
-          "maxLength": 500
-        }
+        "id": { "type": "string", "maxLength": 128 },
+        "formType": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "company": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 120 },
+        "product": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "pageUrl": { "type": "string", "maxLength": 500 },
+        "referrer": { "type": "string", "maxLength": 500 }
       },
-      "required": [
-        "id",
-        "formType",
-        "name",
-        "email",
-        "phone",
-        "message",
-        "createdAt"
-      ]
+      "required": ["id", "formType", "name", "email", "phone", "message", "createdAt"]
     },
     "Testimonial": {
       "title": "Testimonial",
       "description": "Customer feedback and reviews",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 128
-        },
-        "name": {
-          "type": "string",
-          "maxLength": 100
-        },
-        "company": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "location": {
-          "type": "string",
-          "maxLength": 100
-        },
-        "rating": {
-          "type": "number"
-        },
-        "comment": {
-          "type": "string",
-          "maxLength": 1000
-        },
-        "createdAt": {
-          "type": "string",
-          "maxLength": 64
-        }
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "company": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 100 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "maxLength": 64 }
       },
-      "required": [
-        "id",
-        "name",
-        "rating",
-        "comment",
-        "createdAt"
-      ]
+      "required": ["id", "name", "rating", "comment", "createdAt"]
     },
     "User": {
       "title": "User",
       "description": "User profile records",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "maxLength": 128
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 120
-        },
-        "displayName": {
-          "type": "string",
-          "maxLength": 100
-        },
-        "photoURL": {
-          "type": "string",
-          "maxLength": 500
-        },
-        "createdAt": {
-          "type": "string",
-          "maxLength": 64
-        }
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 64 }
       },
-      "required": [
-        "uid",
-        "email",
-        "createdAt"
-      ]
+      "required": ["uid", "email", "createdAt"]
     },
     "ChatbotLead": {
       "title": "ChatbotLead",
       "description": "Qualified business leads collected via the Starline AI Website Assistant",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 128
-        },
-        "fullName": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 100
-        },
-        "company": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "phone": {
-          "type": "string",
-          "minLength": 8,
-          "maxLength": 30
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 120
-        },
-        "projectLocation": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "projectType": {
-          "type": "string",
-          "maxLength": 100
-        },
-        "requiredEquipment": {
-          "type": "string",
-          "maxLength": 500
-        },
-        "expectedTimeline": {
-          "type": "string",
-          "maxLength": 100
-        },
-        "notes": {
-          "type": "string",
-          "maxLength": 2000
-        },
-        "sourcePage": {
-          "type": "string",
-          "maxLength": 500
-        },
-        "language": {
-          "type": "string",
-          "maxLength": 40
-        },
-        "consentGiven": {
-          "type": "boolean"
-        },
-        "conversationSummary": {
-          "type": "string",
-          "maxLength": 2000
-        },
-        "status": {
-          "type": "string",
-          "maxLength": 30
-        },
-        "createdAt": {
-          "type": "string",
-          "maxLength": 64
-        }
+        "id": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "company": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "projectLocation": { "type": "string", "maxLength": 120 },
+        "projectType": { "type": "string", "maxLength": 100 },
+        "requiredEquipment": { "type": "string", "maxLength": 500 },
+        "expectedTimeline": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "sourcePage": { "type": "string", "maxLength": 500 },
+        "language": { "type": "string", "maxLength": 40 },
+        "consentGiven": { "type": "boolean" },
+        "conversationSummary": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "fullName", "phone", "email", "sourcePage", "consentGiven", "createdAt"]
+    },
+    "QuizProfile": {
+      "title": "QuizProfile",
+      "description": "Student, guest-upgraded, venue admin, and platform player profiles for Quiz Arena",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "selectedClass": { "type": "number" },
+        "schoolName": { "type": "string", "maxLength": 120 },
+        "totalPoints": { "type": "number" },
+        "bestScore": { "type": "number" },
+        "bestPercentage": { "type": "number" },
+        "quizzesCompleted": { "type": "number" },
+        "dailyStreak": { "type": "number" },
+        "lastDailyDate": { "type": "string", "maxLength": 20 },
+        "badges": { "type": "array" },
+        "managedVenues": { "type": "array" },
+        "role": { "type": "string", "enum": ["student", "venue_admin", "admin"], "maxLength": 24 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": [
-        "id",
-        "fullName",
-        "phone",
-        "email",
-        "sourcePage",
-        "consentGiven",
-        "createdAt"
+        "uid", "displayName", "selectedClass", "totalPoints", "bestScore",
+        "bestPercentage", "quizzesCompleted", "badges", "role", "createdAt", "updatedAt"
       ]
+    },
+    "QuizCategory": {
+      "title": "QuizCategory",
+      "description": "Quiz Arena 6 gaming zone metadata and publication state",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "published": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "name", "published", "updatedAt"]
+    },
+    "QuizQuestion": {
+      "title": "QuizQuestion",
+      "description": "Admin-managed Quiz Arena question bank record (never exposed directly to client reads)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "maxLength": 64 },
+        "board": { "type": "string", "maxLength": 64 },
+        "classLevel": { "type": "number" },
+        "subject": { "type": "string", "maxLength": 80 },
+        "topic": { "type": "string", "maxLength": 120 },
+        "venueId": { "type": "string", "maxLength": 64 },
+        "questionFormat": { "type": "string", "maxLength": 32 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "visualType": { "type": "string", "maxLength": 32 },
+        "visualKey": { "type": "string", "maxLength": 80 },
+        "question": { "type": "string", "maxLength": 600 },
+        "options": { "type": "array" },
+        "correctAnswer": { "type": "number" },
+        "explanation": { "type": "string", "maxLength": 600 },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"], "maxLength": 16 },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "category", "subject", "question", "options", "correctAnswer", "explanation", "difficulty", "published"]
+    },
+    "QuizResult": {
+      "title": "QuizResult",
+      "description": "Server-verified quiz attempt result",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 64 },
+        "classLevel": { "type": "number" },
+        "subject": { "type": "string", "maxLength": 80 },
+        "difficulty": { "type": "string", "maxLength": 16 },
+        "mode": { "type": "string", "maxLength": 32 },
+        "venueId": { "type": "string", "maxLength": 64 },
+        "tournamentId": { "type": "string", "maxLength": 64 },
+        "roomCode": { "type": "string", "maxLength": 16 },
+        "totalQuestions": { "type": "number" },
+        "attempted": { "type": "number" },
+        "correct": { "type": "number" },
+        "incorrect": { "type": "number" },
+        "unanswered": { "type": "number" },
+        "score": { "type": "number" },
+        "percentage": { "type": "number" },
+        "timeTakenSeconds": { "type": "number" },
+        "performanceLevel": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "id", "uid", "displayName", "category", "mode", "totalQuestions",
+        "attempted", "correct", "incorrect", "unanswered", "score",
+        "percentage", "timeTakenSeconds", "performanceLevel", "createdAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public tamper-resistant Quiz Arena leaderboard summary without PII",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "selectedClass": { "type": "number" },
+        "schoolName": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 64 },
+        "venueId": { "type": "string", "maxLength": 64 },
+        "totalPoints": { "type": "number" },
+        "dailyPoints": { "type": "number" },
+        "dailyKey": { "type": "string", "maxLength": 16 },
+        "weeklyPoints": { "type": "number" },
+        "weeklyKey": { "type": "string", "maxLength": 16 },
+        "monthlyPoints": { "type": "number" },
+        "monthlyKey": { "type": "string", "maxLength": 16 },
+        "bestScore": { "type": "number" },
+        "quizzesCompleted": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "displayName", "totalPoints", "bestScore", "quizzesCompleted", "updatedAt"]
+    },
+    "Venue": {
+      "title": "Venue",
+      "description": "Partner resort, hotel, agro-tourism farm, adventure park, or school Quiz Venue",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "slug": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["resort", "agro-tourism", "adventure-park", "school"], "maxLength": 24 },
+        "location": { "type": "string", "maxLength": 120 },
+        "welcomeMessage": { "type": "string", "maxLength": 400 },
+        "accentColor": { "type": "string", "maxLength": 16 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "linkedCategories": { "type": "array" },
+        "guestPlayEnabled": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "slug", "name", "type", "location", "accentColor", "published", "updatedAt"]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Organized competition across a zone or partner venue",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 64 },
+        "venueId": { "type": "string", "maxLength": 64 },
+        "questionCount": { "type": "number" },
+        "secondsPerQuestion": { "type": "number" },
+        "status": { "type": "string", "enum": ["upcoming", "live", "ended"], "maxLength": 16 },
+        "startDate": { "type": "string", "maxLength": 64 },
+        "endDate": { "type": "string", "maxLength": 64 },
+        "published": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "title", "category", "questionCount", "status", "published", "updatedAt"]
+    },
+    "MultiplayerRoom": {
+      "title": "MultiplayerRoom",
+      "description": "Real-time synchronized multiplayer room metadata",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 16 },
+        "hostName": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 64 },
+        "venueId": { "type": "string", "maxLength": 64 },
+        "questionCount": { "type": "number" },
+        "secondsPerQuestion": { "type": "number" },
+        "status": { "type": "string", "enum": ["lobby", "active", "finished"], "maxLength": 16 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["code", "hostName", "category", "questionCount", "status", "createdAt"]
+    },
+    "QuizSettings": {
+      "title": "QuizSettings",
+      "description": "Platform-wide configurable scoring rules, mode timers, and badge thresholds",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "pointsPerCorrect": { "type": "number" },
+        "rapidFireBonus": { "type": "number" },
+        "allowGuestPlay": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "pointsPerCorrect", "allowGuestPlay", "updatedAt"]
+    },
+    "QuizMedia": {
+      "title": "QuizMedia",
+      "description": "Uploaded or registered image assets for visual quiz questions and venue branding",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "filename": { "type": "string", "maxLength": 200 },
+        "url": { "type": "string", "maxLength": 500 },
+        "label": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "filename", "url", "createdAt"]
     }
   },
   "firestore": {
     "/enquiries/{enquiryId}": {
-      "schema": {
-        "$ref": "#/entities/Enquiry"
-      },
+      "schema": { "$ref": "#/entities/Enquiry" },
       "description": "Collection of incoming quote requests and contact form submissions"
     },
     "/testimonials/{testimonialId}": {
-      "schema": {
-        "$ref": "#/entities/Testimonial"
-      },
+      "schema": { "$ref": "#/entities/Testimonial" },
       "description": "Collection of customer testimonials"
     },
     "/users/{userId}": {
-      "schema": {
-        "$ref": "#/entities/User"
-      },
+      "schema": { "$ref": "#/entities/User" },
       "description": "User profile records"
     },
     "/website_chatbot_leads/{leadId}": {
-      "schema": {
-        "$ref": "#/entities/ChatbotLead"
-      },
+      "schema": { "$ref": "#/entities/ChatbotLead" },
       "description": "Collection of qualified project leads submitted through the website AI chatbot"
+    },
+    "/quiz_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/QuizProfile" },
+      "description": "Quiz Arena player profiles and verified cumulative stats"
+    },
+    "/quiz_categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/QuizCategory" },
+      "description": "Quiz Arena categories and publication toggles"
+    },
+    "/quiz_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuizQuestion" },
+      "description": "Admin-managed Quiz Arena questions (server-side access only)"
+    },
+    "/quiz_results/{resultId}": {
+      "schema": { "$ref": "#/entities/QuizResult" },
+      "description": "Server-verified quiz attempt history records"
+    },
+    "/leaderboard_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public leaderboard summaries containing no PII"
+    },
+    "/quiz_venues/{venueId}": {
+      "schema": { "$ref": "#/entities/Venue" },
+      "description": "Public partner venue directory without admin PII"
+    },
+    "/quiz_tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/Tournament" },
+      "description": "Scheduled and live Quiz Arena tournaments"
+    },
+    "/quiz_rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/MultiplayerRoom" },
+      "description": "Server-managed real-time multiplayer room state"
+    },
+    "/quiz_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/QuizSettings" },
+      "description": "Platform game settings (public readable defaults, admin writable)"
+    },
+    "/quiz_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/QuizMedia" },
+      "description": "Visual quiz media registry"
     }
   }
 }

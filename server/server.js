@@ -14,6 +14,8 @@ const { getFirestore, doc, setDoc, getDoc, getDocs, collection, setLogLevel } = 
 const { getAuth } = require('firebase/auth');
 
 const { generateChatReply, getGeminiStatus, initGeminiClient } = require('./gemini-service');
+const quizService = require('./quiz-service');
+const quizRealtime = require('./quiz-realtime');
 initGeminiClient();
 
 const app = express();
@@ -57,8 +59,8 @@ app.use((req, res, next) => {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://api.emailjs.com https://*.onrender.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
-    "frame-src 'self' https://maps.google.com https://*.firebaseapp.com",
+    "connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://api.emailjs.com https://*.onrender.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+    "frame-src 'self' https://maps.google.com https://*.firebaseapp.com https://accounts.google.com",
     "frame-ancestors 'self' https://*.google.com https://*.googleusercontent.com https://localhost.corp.google.com:26001 https://*.run.app"
   ].join('; ');
 
@@ -151,7 +153,7 @@ app.use((req, res, next) => {
 
   if (origin && isOriginAllowed(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Secret');
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Max-Age', '86400');
@@ -176,7 +178,12 @@ app.use((req, res, next) => {
 // 4. REQUEST BODY PARSING & ERROR HANDLING
 // Strict size limits to prevent Denial-of-Service
 // ============================================================
-app.use(express.json({ limit: '50kb' }));
+app.use('/api/quiz/admin/import', express.json({ limit: '1mb' }));
+app.use('/api/quiz/admin/media', express.json({ limit: '4mb' }));
+app.use((req, res, next) => {
+  if (req.path === '/api/quiz/admin/import' || req.path === '/api/quiz/admin/media') return next();
+  return express.json({ limit: '50kb' })(req, res, next);
+});
 app.use(express.urlencoded({ limit: '50kb', extended: true }));
 
 // Malformed JSON parser error interceptor
@@ -1500,6 +1507,133 @@ app.get('/api/gallery-images', (req, res) => {
   }
 });
 
+// ============================================================
+// QUIZ ARENA API ENDPOINTS
+// ============================================================
+app.get('/api/quiz/catalog', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return res.json(quizService.getCatalogPayload());
+});
+
+app.post('/api/quiz/start', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizService.startQuizSession(req, res);
+});
+
+app.post('/api/quiz/submit', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizService.submitQuizSession(req, res);
+});
+
+app.get('/api/quiz/leaderboard', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizService.getLeaderboard(req, res);
+});
+
+app.get('/api/quiz/profile', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizService.getProfile(req, res);
+});
+
+app.put('/api/quiz/profile', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizService.updateProfile(req, res);
+});
+
+app.get('/api/quiz/venues', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizService.getVenuesEndpoint(req, res);
+});
+
+app.get('/api/quiz/venues/:slug', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizService.getVenueDetailEndpoint(req, res);
+});
+
+app.get('/api/quiz/venues/:slug/qr', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizService.getVenueQrEndpoint(req, res);
+});
+
+app.get('/api/quiz/tournaments', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizService.getTournamentsEndpoint(req, res);
+});
+
+app.get('/api/quiz/multiplayer/rooms', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizRealtime.listOpenRoomsEndpoint(req, res);
+});
+
+app.post('/api/quiz/multiplayer/rooms', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizRealtime.createRoomEndpoint(req, res);
+});
+
+app.get('/api/quiz/multiplayer/rooms/:code', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizRealtime.getRoomEndpoint(req, res);
+});
+
+app.get('/api/quiz/media/:filename', quizService.serveQuizMedia);
+
+app.get('/api/quiz/admin/overview', quizService.requireQuizAdmin, quizService.getAdminOverview);
+app.post('/api/quiz/admin/questions', quizService.requireQuizAdmin, quizService.adminCreateQuestion);
+app.put('/api/quiz/admin/questions/:id', quizService.requireQuizAdmin, quizService.adminUpdateQuestion);
+app.delete('/api/quiz/admin/questions/:id', quizService.requireQuizAdmin, quizService.adminDeleteQuestion);
+app.post('/api/quiz/admin/import', quizService.requireQuizAdmin, quizService.adminImportQuestions);
+app.put('/api/quiz/admin/categories/:id', quizService.requireQuizAdmin, quizService.requirePlatformAdminOnly, quizService.adminUpdateCategory);
+app.put('/api/quiz/admin/classes/:classLevel', quizService.requireQuizAdmin, quizService.requirePlatformAdminOnly, quizService.adminToggleClassPublished);
+app.get('/api/quiz/admin/settings', quizService.requireQuizAdmin, quizService.requirePlatformAdminOnly, quizService.adminGetSettings);
+app.put('/api/quiz/admin/settings', quizService.requireQuizAdmin, quizService.requirePlatformAdminOnly, quizService.adminUpdateSettings);
+app.post('/api/quiz/admin/venues', quizService.requireQuizAdmin, quizService.requirePlatformAdminOnly, quizService.adminUpsertVenue);
+app.put('/api/quiz/admin/venues/:id', quizService.requireQuizAdmin, quizService.adminUpsertVenue);
+app.delete('/api/quiz/admin/venues/:id', quizService.requireQuizAdmin, quizService.requirePlatformAdminOnly, quizService.adminDeleteVenue);
+app.post('/api/quiz/admin/tournaments', quizService.requireQuizAdmin, quizService.adminUpsertTournament);
+app.put('/api/quiz/admin/tournaments/:id', quizService.requireQuizAdmin, quizService.adminUpsertTournament);
+app.delete('/api/quiz/admin/tournaments/:id', quizService.requireQuizAdmin, quizService.adminDeleteTournament);
+app.get('/api/quiz/admin/media', quizService.requireQuizAdmin, quizService.adminListMedia);
+app.post('/api/quiz/admin/media', quizService.requireQuizAdmin, quizService.adminUploadMedia);
+
 // Helper for generating dynamic adventure ride SVGs when image file is missing
 function generateRideSvg(imageName) {
   const cleanName = path.parse(imageName).name.replace(/_/g, ' ');
@@ -1870,6 +2004,41 @@ app.use('/ai-assistant', express.static(path.join(ROOT_DIR, 'ai-assistant'), {
   }
 }));
 
+// Dedicated QUIZ ARENA React SPA (/quiz-arena/)
+const QUIZ_ARENA_DIR = path.join(ROOT_DIR, 'quiz-arena');
+app.get(['/quiz-arena', '/quiz-arena/', '/quiz-arena/index.html'], (req, res, next) => {
+  if (req.path === '/quiz-arena') {
+    return res.redirect(301, '/quiz-arena/');
+  }
+  const indexHtml = path.join(QUIZ_ARENA_DIR, 'index.html');
+  if (fs.existsSync(indexHtml)) {
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    return res.sendFile(indexHtml);
+  }
+  next();
+});
+app.use('/quiz-arena', express.static(QUIZ_ARENA_DIR, {
+  maxAge: 0,
+  etag: true,
+  lastModified: true,
+  dotfiles: 'ignore',
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  }
+}));
+app.get('/quiz-arena/*', (req, res, next) => {
+  const indexHtml = path.join(QUIZ_ARENA_DIR, 'index.html');
+  if (fs.existsSync(indexHtml)) {
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    return res.sendFile(indexHtml);
+  }
+  next();
+});
+
 // 3. Clean 301 redirects from old directory URLs (e.g. /zipline-manufacturer/ -> /product/zipline.html)
 app.get('/:productSlug', (req, res, next) => {
   const rawParam = req.params.productSlug || '';
@@ -1964,6 +2133,8 @@ const LISTEN_HOST = getArgValue('--host', '0.0.0.0');
 const httpServer = app.listen(LISTEN_PORT, LISTEN_HOST, () => {
   console.log(`Starline Adventures secured server running on http://${LISTEN_HOST}:${LISTEN_PORT} in [${NODE_ENV}] mode`);
 });
+
+quizRealtime.attachQuizRealtimeServer(httpServer);
 
 httpServer.on('error', (err) => {
   console.error('[HTTP Server Error]:', err && err.message ? err.message : err);

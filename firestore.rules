@@ -20,7 +20,7 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Bootstrapped Admin: Only verified owner email is permitted admin privileges
+    // Bootstrapped Platform Admin: Only verified Starline owner emails hold full admin privileges
     function isAdmin() {
       return isSignedIn()
         && request.auth.token.email in ['ashishnaik1386@gmail.com', 'starlineadventure@gmail.com', 'starlineadventuresales@gmail.com']
@@ -103,36 +103,267 @@ service cloud.firestore {
         && (!('status' in data) || (data.status is string && data.status.size() <= 30));
     }
 
-    // Safe connection test path - only single document get allowed for health probes, write strictly blocked
+    // Quiz Arena Profile validation (tamper-proof stats & roles)
+    function isValidQuizProfileBase(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'selectedClass', 'totalPoints',
+          'bestScore', 'bestPercentage', 'quizzesCompleted', 'badges',
+          'role', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'selectedClass', 'schoolName',
+          'totalPoints', 'bestScore', 'bestPercentage', 'quizzesCompleted',
+          'dailyStreak', 'lastDailyDate', 'badges', 'managedVenues',
+          'role', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && (!('schoolName' in data) || (data.schoolName is string && data.schoolName.size() <= 120))
+        && (data.selectedClass is int || data.selectedClass is number) && data.selectedClass >= 5 && data.selectedClass <= 10
+        && (data.totalPoints is int || data.totalPoints is number) && data.totalPoints >= 0
+        && (data.bestScore is int || data.bestScore is number) && data.bestScore >= 0 && data.bestScore <= 100
+        && (data.bestPercentage is int || data.bestPercentage is number) && data.bestPercentage >= 0 && data.bestPercentage <= 100
+        && (data.quizzesCompleted is int || data.quizzesCompleted is number) && data.quizzesCompleted >= 0
+        && (!('dailyStreak' in data) || ((data.dailyStreak is int || data.dailyStreak is number) && data.dailyStreak >= 0))
+        && (!('lastDailyDate' in data) || (data.lastDailyDate is string && data.lastDailyDate.size() <= 20))
+        && data.badges is list && data.badges.size() <= 30
+        && (!('managedVenues' in data) || (data.managedVenues is list && data.managedVenues.size() <= 30))
+        && data.role is string && data.role in ['student', 'venue_admin', 'admin']
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidQuizProfileSelfCreate(data, userId) {
+      return isValidQuizProfileBase(data, userId)
+        && data.totalPoints == 0
+        && data.bestScore == 0
+        && data.bestPercentage == 0
+        && data.quizzesCompleted == 0
+        && (!('dailyStreak' in data) || data.dailyStreak == 0)
+        && data.badges.size() == 0
+        && (!('managedVenues' in data) || data.managedVenues.size() == 0)
+        && data.role == 'student';
+    }
+
+    function isValidQuizProfileSelfUpdate(data, oldData, userId) {
+      return isValidQuizProfileBase(data, userId)
+        && data.uid == oldData.uid
+        && data.role == oldData.role
+        && data.totalPoints == oldData.totalPoints
+        && data.bestScore == oldData.bestScore
+        && data.bestPercentage == oldData.bestPercentage
+        && data.quizzesCompleted == oldData.quizzesCompleted
+        && data.badges == oldData.badges
+        && data.createdAt == oldData.createdAt;
+    }
+
+    function isValidQuizCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'published', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'tagline', 'description', 'published', 'updatedAt'])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.published is bool
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 120))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500));
+    }
+
+    function isValidQuizQuestion(data) {
+      return data.keys().hasAll(['id', 'category', 'subject', 'question', 'options', 'correctAnswer', 'explanation', 'difficulty', 'published'])
+        && data.keys().hasOnly([
+          'id', 'category', 'board', 'classLevel', 'subject', 'topic', 'venueId',
+          'questionFormat', 'imageUrl', 'visualType', 'visualKey',
+          'question', 'options', 'correctAnswer', 'explanation', 'difficulty',
+          'published', 'createdAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 64
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 80
+        && (!('venueId' in data) || (data.venueId is string && data.venueId.size() <= 64))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && data.question is string && data.question.size() >= 5 && data.question.size() <= 600
+        && data.options is list && data.options.size() == 4
+        && (data.correctAnswer is int || data.correctAnswer is number) && data.correctAnswer >= 0 && data.correctAnswer <= 3
+        && data.explanation is string && data.explanation.size() > 0 && data.explanation.size() <= 600
+        && data.difficulty is string && data.difficulty in ['Easy', 'Medium', 'Hard']
+        && data.published is bool;
+    }
+
+    function isValidQuizResult(data) {
+      return data.keys().hasAll([
+          'id', 'uid', 'displayName', 'category', 'mode', 'totalQuestions',
+          'attempted', 'correct', 'incorrect', 'unanswered', 'score',
+          'percentage', 'timeTakenSeconds', 'performanceLevel', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'displayName', 'category', 'classLevel', 'subject', 'difficulty',
+          'mode', 'venueId', 'tournamentId', 'roomCode',
+          'totalQuestions', 'attempted', 'correct', 'incorrect', 'unanswered',
+          'score', 'percentage', 'timeTakenSeconds', 'performanceLevel', 'createdAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 80
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 64
+        && data.mode is string && data.mode.size() > 0 && data.mode.size() <= 32
+        && (data.score is int || data.score is number) && data.score >= 0 && data.score <= 200
+        && (data.percentage is int || data.percentage is number) && data.percentage >= 0 && data.percentage <= 100
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'totalPoints', 'bestScore', 'quizzesCompleted', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'selectedClass', 'schoolName', 'category', 'venueId',
+          'totalPoints', 'dailyPoints', 'dailyKey', 'weeklyPoints', 'weeklyKey',
+          'monthlyPoints', 'monthlyKey', 'bestScore', 'quizzesCompleted', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 80
+        && (data.totalPoints is int || data.totalPoints is number) && data.totalPoints >= 0
+        && (data.bestScore is int || data.bestScore is number) && data.bestScore >= 0 && data.bestScore <= 100
+        && (data.quizzesCompleted is int || data.quizzesCompleted is number) && data.quizzesCompleted >= 0
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidVenue(data) {
+      return data.keys().hasAll(['id', 'slug', 'name', 'type', 'location', 'accentColor', 'published', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'slug', 'name', 'type', 'location', 'welcomeMessage',
+          'accentColor', 'logoUrl', 'linkedCategories', 'guestPlayEnabled',
+          'published', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.slug is string && data.slug.size() > 0 && data.slug.size() <= 64
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.type is string && data.type in ['resort', 'agro-tourism', 'adventure-park', 'school']
+        && data.location is string && data.location.size() > 0 && data.location.size() <= 120
+        && data.accentColor is string && data.accentColor.size() > 0 && data.accentColor.size() <= 16
+        && data.published is bool
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidTournament(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'questionCount', 'status', 'published', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'venueId',
+          'questionCount', 'secondsPerQuestion', 'status',
+          'startDate', 'endDate', 'published', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 64
+        && (data.questionCount is int || data.questionCount is number) && data.questionCount >= 5 && data.questionCount <= 100
+        && data.status is string && data.status in ['upcoming', 'live', 'ended']
+        && data.published is bool
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    // Safe connection test path
     match /test/{testId} {
       allow get: if true;
       allow list, write: if false;
     }
 
     // Enquiries collection rules - Customer records must NOT be publicly readable.
-    // Unauthenticated or standard users cannot read, list, update, or delete enquiry records.
     match /enquiries/{enquiryId} {
       allow create: if isValidId(enquiryId) && isValidEnquiry(incoming());
       allow get, list, update, delete: if isAdmin();
     }
 
-    // Testimonials collection rules - Public read, verified schema creation, admin maintenance
+    // Testimonials collection rules
     match /testimonials/{testimonialId} {
       allow get, list: if true;
       allow create: if isValidId(testimonialId) && isValidTestimonial(incoming());
       allow update, delete: if isAdmin();
     }
 
-    // Users collection rules - Protected to owner and admin
+    // Users collection rules
     match /users/{userId} {
       allow get, create, update: if (isOwner(userId) || isAdmin()) && isValidUser(incoming());
       allow list, delete: if isAdmin();
     }
 
-    // Chatbot leads collection rules - Consent-verified creation, admin-only read/manage
+    // Chatbot leads collection rules
     match /website_chatbot_leads/{leadId} {
       allow create: if isValidId(leadId) && isValidChatbotLead(incoming());
       allow get, list, update, delete: if isAdmin();
+    }
+
+    // Quiz Arena Profiles
+    match /quiz_profiles/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list, delete: if isAdmin();
+      allow create: if isValidId(userId) && (
+        (isOwner(userId) && isValidQuizProfileSelfCreate(incoming(), userId))
+        || (isAdmin() && isValidQuizProfileBase(incoming(), userId))
+      );
+      allow update: if isValidId(userId) && (
+        (isOwner(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'selectedClass', 'schoolName', 'updatedAt'])
+          && isValidQuizProfileSelfUpdate(incoming(), existing(), userId))
+        || (isAdmin() && isValidQuizProfileBase(incoming(), userId))
+      );
+    }
+
+    // Quiz Categories - Public read of metadata, admin-only write
+    match /quiz_categories/{categoryId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(categoryId) && isValidQuizCategory(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Quiz Questions - Strictly admin-only (never expose answers directly to browser clients)
+    match /quiz_questions/{questionId} {
+      allow get, list, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(questionId) && isValidQuizQuestion(incoming());
+    }
+
+    // Quiz Results - Owner can read own verified attempts; only admin/server can write
+    match /quiz_results/{resultId} {
+      allow get: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update: if isAdmin() && isValidId(resultId) && isValidQuizResult(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Leaderboard Entries - Public read (zero PII), admin-only write
+    match /leaderboard_entries/{entryId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(entryId) && isValidLeaderboardEntry(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Quiz Partner Venues - Public zero-PII directory, platform-admin writable
+    match /quiz_venues/{venueId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(venueId) && isValidVenue(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Quiz Tournaments - Public read, platform-admin writable
+    match /quiz_tournaments/{tournamentId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(tournamentId) && isValidTournament(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Quiz Multiplayer Rooms - Managed server-side / admin-only
+    match /quiz_rooms/{roomCode} {
+      allow get, list, create, update, delete: if isAdmin();
+    }
+
+    // Quiz Settings - Public readable defaults, admin-only write
+    match /quiz_settings/{settingId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Quiz Media - Public readable media registry, admin-only write
+    match /quiz_media/{mediaId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin();
     }
   }
 }

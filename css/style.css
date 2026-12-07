@@ -234,6 +234,14 @@ summary:focus-visible,
     white-space: nowrap;
 }
 
+@media (min-width: 992px) and (max-width: 1180px) {
+    .nav-menu > a,
+    .nav-dropdown-toggle {
+        padding: 8px 8px;
+        font-size: 14px;
+    }
+}
+
 .nav-menu > a {
     text-decoration: none;
     color: #0b192c;
