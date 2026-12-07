@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      var l = window.location;
+      var params = new URLSearchParams(l.search || '');
+      var redirect = params.get('p');
+      if (redirect) {
+        params.delete('p');
+        var target = '/quiz-arena' + (redirect.charAt(0) === '/' ? redirect : '/' + redirect);
+        var rest = params.toString();
+        if (rest && target.indexOf('?') === -1) {
+          target += '?' + rest;
+        }
+        window.history.replaceState(null, '', target);
+      }
+    })();
+  </script>
+  <title>Quiz Arena – Starline Adventures | Learn. Play. Explore. Win.</title>
+  <meta name="description" content="Play 1,100+ verified questions across 6 arenas: Education (Classes 5–10), Resort & Hotel, Agro Tourism, Adventure Park, General Knowledge, and Fun & Entertainment with live Multiplayer, Tournaments & Venue QR Play." />
+  <link rel="canonical" href="https://starlineadventure.com/quiz-arena/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Quiz Arena – Starline Adventures | Learn. Play. Explore. Win." />
+  <meta property="og:description" content="1,100 verified questions across Education, Resorts, Agro-Tourism, Adventure Parks, General Knowledge & Entertainment with live WebSocket multiplayer." />
+  <meta property="og:url" content="https://starlineadventure.com/quiz-arena/" />
+  <meta property="og:image" content="https://starlineadventure.com/images/logo/logo.jpeg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Quiz Arena – Starline Adventures" />
+  <meta name="twitter:description" content="Learn. Play. Explore. Win. Multi-category interactive quizzes for schools, resorts, agro farms, and adventure parks." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Quiz Arena – Starline Adventures",
+    "url": "https://starlineadventure.com/quiz-arena/",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Web",
+    "description": "Multi-category quiz and gaming platform for Classes 5 to 10 (Maharashtra State Board), Resorts & Hotels, Agro-Tourism, Adventure Parks, General Knowledge, and Fun & Entertainment.",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Starline Adventures",
+      "url": "https://starlineadventure.com/"
+    }
+  }
+  </script>
+  <script type="module" crossorigin src="/quiz-arena/assets/index-9VPnMoVF.js"></script>
+  <link rel="modulepreload" crossorigin href="/quiz-arena/assets/rolldown-runtime-K-lb0aDH.js">
+  <link rel="modulepreload" crossorigin href="/quiz-arena/assets/vendor-Bhd6cDQm.js">
+  <link rel="modulepreload" crossorigin href="/quiz-arena/assets/firebase-odfZ-X6P.js">
+  <link rel="stylesheet" crossorigin href="/quiz-arena/assets/index-Dr_s4btR.css">
+</head>
+<body class="antialiased selection:bg-[#E8771F]/20 selection:text-[#E8771F]">
+  <div id="root"></div>
+</body>
+</html>
