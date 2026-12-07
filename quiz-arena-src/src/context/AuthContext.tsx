@@ -3,6 +3,8 @@ import {
   User,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
@@ -13,6 +15,7 @@ import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db, googleProvider } from '../firebase';
 import { BadgeMeta, QuizProfile, QuizResultRecord } from '../types';
 import { fetchMyProfile, updateMyProfile } from '../api/quizApi';
+import { extractFirebaseAuthCode, getFriendlyAuthError, logSafeAuthDiagnostic } from '../utils/authErrors';
 
 interface AuthContextValue {
   user: User | null;
@@ -24,8 +27,12 @@ interface AuthContextValue {
   managedVenues: string[];
   loading: boolean;
   authPending: boolean;
+  authNoticeError: string | null;
+  authNoticeErrorCode: string;
+  clearAuthNoticeError: () => void;
   getIdToken: () => Promise<string | null>;
   loginWithGoogle: () => Promise<void>;
+  loginWithGoogleRedirect: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   registerStudent: (name: string, email: string, password: string, selectedClass: number, schoolName?: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -35,6 +42,39 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+async function ensureFirestoreQuizProfileExists(fbUser: User): Promise<void> {
+  try {
+    const profileRef = doc(db, 'quiz_profiles', fbUser.uid);
+    const snap = await getDoc(profileRef);
+    if (snap.exists()) {
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const fallbackName = fbUser.email ? fbUser.email.split('@')[0] : 'Player';
+    const safeName = (fbUser.displayName || fallbackName).trim().slice(0, 80) || 'Player';
+    await setDoc(profileRef, {
+      uid: fbUser.uid,
+      displayName: safeName,
+      ...(fbUser.email ? { email: fbUser.email.slice(0, 120) } : {}),
+      selectedClass: 8,
+      schoolName: '',
+      totalPoints: 0,
+      bestScore: 0,
+      bestPercentage: 0,
+      quizzesCompleted: 0,
+      dailyStreak: 0,
+      lastDailyDate: '',
+      badges: [],
+      managedVenues: [],
+      role: 'student',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+  } catch {
+    // Non-blocking: backend quiz profile storage remains authoritative if Firestore rules or offline state block client write
+  }
+}
 
 async function syncFirestoreQuizProfile(
   fbUser: User,
@@ -92,7 +132,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [managedVenues, setManagedVenues] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [authPending, setAuthPending] = useState(false);
+  const [authNoticeError, setAuthNoticeError] = useState<string | null>(null);
+  const [authNoticeErrorCode, setAuthNoticeErrorCode] = useState<string>('');
   const authFlowActiveRef = useRef(false);
+
+  const clearAuthNoticeError = useCallback(() => {
+    setAuthNoticeError(null);
+    setAuthNoticeErrorCode('');
+  }, []);
 
   const getIdToken = useCallback(async () => {
     if (!auth.currentUser) return null;
@@ -126,6 +173,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    let mounted = true;
+
+    void getRedirectResult(auth)
+      .then(async (result) => {
+        if (!mounted || !result?.user) return;
+        await ensureFirestoreQuizProfileExists(result.user);
+        await refreshProfile();
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        logSafeAuthDiagnostic('google', err);
+        const friendly = getFriendlyAuthError(err, 'google');
+        setAuthNoticeError(friendly.message);
+        setAuthNoticeErrorCode(friendly.code);
+      });
+
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
       setUser(fbUser);
       setLoading(false);
@@ -141,15 +204,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setManagedVenues([]);
       }
     });
-    return () => unsubscribe();
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
   }, [refreshProfile]);
 
   const loginWithGoogle = async () => {
+    clearAuthNoticeError();
     authFlowActiveRef.current = true;
     setAuthPending(true);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const cred = await signInWithPopup(auth, googleProvider);
+      if (cred.user) {
+        await ensureFirestoreQuizProfileExists(cred.user);
+      }
       await refreshProfile();
+    } catch (err) {
+      logSafeAuthDiagnostic('google', err);
+      const code = extractFirebaseAuthCode(err);
+      if (
+        (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') &&
+        typeof window !== 'undefined' &&
+        window.self === window.top
+      ) {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      }
+      throw err;
+    } finally {
+      authFlowActiveRef.current = false;
+      setAuthPending(false);
+    }
+  };
+
+  const loginWithGoogleRedirect = async () => {
+    clearAuthNoticeError();
+    authFlowActiveRef.current = true;
+    setAuthPending(true);
+    try {
+      await signInWithRedirect(auth, googleProvider);
+    } catch (err) {
+      logSafeAuthDiagnostic('google', err);
+      throw err;
     } finally {
       authFlowActiveRef.current = false;
       setAuthPending(false);
@@ -165,11 +262,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Please enter your password.');
     }
 
+    clearAuthNoticeError();
     authFlowActiveRef.current = true;
     setAuthPending(true);
     try {
       await signInWithEmailAndPassword(auth, cleanEmail, password);
       await refreshProfile();
+    } catch (err) {
+      logSafeAuthDiagnostic('login', err);
+      throw err;
     } finally {
       authFlowActiveRef.current = false;
       setAuthPending(false);
@@ -198,6 +299,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Password must be at least 6 characters long.');
     }
 
+    clearAuthNoticeError();
     authFlowActiveRef.current = true;
     setAuthPending(true);
     try {
@@ -224,6 +326,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await syncFirestoreQuizProfile(cred.user, cleanName, validClass, cleanSchool);
         await refreshProfile();
       }
+    } catch (err) {
+      logSafeAuthDiagnostic('register', err);
+      throw err;
     } finally {
       authFlowActiveRef.current = false;
       setAuthPending(false);
@@ -235,7 +340,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!cleanEmail) {
       throw new Error('Please enter your email address to receive a password reset link.');
     }
-    await sendPasswordResetEmail(auth, cleanEmail);
+    clearAuthNoticeError();
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+    } catch (err) {
+      logSafeAuthDiagnostic('reset', err);
+      throw err;
+    }
   };
 
   const saveClassAndName = async (displayName: string, selectedClass: number, schoolName?: string) => {
@@ -278,8 +389,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         managedVenues,
         loading,
         authPending,
+        authNoticeError,
+        authNoticeErrorCode,
+        clearAuthNoticeError,
         getIdToken,
         loginWithGoogle,
+        loginWithGoogleRedirect,
         loginWithEmail,
         registerStudent,
         resetPassword,

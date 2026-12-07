@@ -3,7 +3,19 @@ import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '@firebase-config';
 
-const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
+// Ensure Firebase Auth's OAuth handler domain matches the project owning the configured API key
+export const resolvedAuthDomain =
+  firebaseConfig.messagingSenderId === '1062561310475' &&
+  firebaseConfig.authDomain === 'starline-website-f2f87.firebaseapp.com'
+    ? 'gen-lang-client-0356205054.firebaseapp.com'
+    : firebaseConfig.authDomain;
+
+const effectiveConfig = {
+  ...firebaseConfig,
+  authDomain: resolvedAuthDomain,
+};
+
+const app = getApps().length > 0 ? getApps()[0] : initializeApp(effectiveConfig);
 
 export const db = firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
   ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
@@ -11,6 +23,8 @@ export const db = firebaseConfig.firestoreDatabaseId && firebaseConfig.firestore
 
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.addScope('email');
+googleProvider.addScope('profile');
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {

@@ -26,7 +26,11 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
     isAdmin,
     adminRole,
     loading,
+    authNoticeError,
+    authNoticeErrorCode,
+    clearAuthNoticeError,
     loginWithGoogle,
+    loginWithGoogleRedirect,
     loginWithEmail,
     registerStudent,
     resetPassword,
@@ -65,7 +69,15 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
     setAuthError(null);
     setAuthErrorCode('');
     setResetNotice(null);
-  }, [resolvedTab]);
+    clearAuthNoticeError();
+  }, [resolvedTab, clearAuthNoticeError]);
+
+  useEffect(() => {
+    if (authNoticeError) {
+      setAuthError(authNoticeError);
+      setAuthErrorCode(authNoticeErrorCode || '');
+    }
+  }, [authNoticeError, authNoticeErrorCode]);
 
   useEffect(() => {
     document.title = 'Player Profile & Streaks | Quiz Arena – Starline Adventures';
@@ -84,15 +96,34 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
     setAuthError(null);
     setAuthErrorCode('');
     setResetNotice(null);
+    clearAuthNoticeError();
   };
 
   const handleGoogle = async () => {
     setAuthError(null);
     setAuthErrorCode('');
     setResetNotice(null);
+    clearAuthNoticeError();
     setBusy(true);
     try {
       await loginWithGoogle();
+    } catch (err) {
+      const friendly = getFriendlyAuthError(err, 'google');
+      setAuthError(friendly.message);
+      setAuthErrorCode(friendly.code);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGoogleRedirect = async () => {
+    setAuthError(null);
+    setAuthErrorCode('');
+    setResetNotice(null);
+    clearAuthNoticeError();
+    setBusy(true);
+    try {
+      await loginWithGoogleRedirect();
     } catch (err) {
       const friendly = getFriendlyAuthError(err, 'google');
       setAuthError(friendly.message);
@@ -107,6 +138,7 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
     setAuthError(null);
     setAuthErrorCode('');
     setResetNotice(null);
+    clearAuthNoticeError();
     setBusy(true);
     try {
       if (authTab === 'login') {
@@ -131,6 +163,7 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
     setAuthError(null);
     setAuthErrorCode('');
     setResetNotice(null);
+    clearAuthNoticeError();
     setBusy(true);
     try {
       await resetPassword(emailInput);
@@ -166,11 +199,12 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
 
   if (!user) {
     const showLoginHelpers =
-      authTab === 'login' &&
-      (authErrorCode === 'auth/invalid-credential' ||
-        authErrorCode === 'auth/invalid-login-credentials' ||
-        authErrorCode === 'auth/wrong-password' ||
-        authErrorCode === 'auth/user-not-found');
+      authErrorCode === 'auth/invalid-credential' ||
+      authErrorCode === 'auth/invalid-login-credentials' ||
+      authErrorCode === 'auth/wrong-password' ||
+      authErrorCode === 'auth/user-not-found' ||
+      authErrorCode === 'auth/account-exists-with-different-credential';
+    const showRedirectFallback = authErrorCode === 'auth/popup-blocked';
 
     return (
       <div className="max-w-lg mx-auto rounded-3xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6 sm:p-8 shadow-sm space-y-6">
@@ -246,8 +280,11 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
             </div>
 
             {authError && (
-              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
-                {authError}
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 space-y-1">
+                <p>{authError}</p>
+                {authErrorCode && (
+                  <p className="text-[11px] font-mono opacity-80">Error code: {authErrorCode}</p>
+                )}
               </div>
             )}
 
@@ -384,22 +421,50 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
             {authError && (
               <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 space-y-2">
                 <p>{authError}</p>
-                {showLoginHelpers && (
+                {authErrorCode && (
+                  <p className="text-[11px] font-mono opacity-80">Error code: {authErrorCode}</p>
+                )}
+                {(showLoginHelpers || showRedirectFallback) && (
                   <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => switchAuthTab('reset')}
-                      className="font-bold underline hover:text-red-900 dark:hover:text-red-100 cursor-pointer"
-                    >
-                      Reset Password
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => switchAuthTab('register')}
-                      className="font-bold underline hover:text-red-900 dark:hover:text-red-100 cursor-pointer"
-                    >
-                      Create New Account
-                    </button>
+                    {showRedirectFallback && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleGoogleRedirect()}
+                        className="font-bold underline hover:text-red-900 dark:hover:text-red-100 cursor-pointer"
+                      >
+                        Try Google Redirect Sign-In
+                      </button>
+                    )}
+                    {showLoginHelpers && (
+                      <>
+                        {authTab !== 'login' && (
+                          <button
+                            type="button"
+                            onClick={() => switchAuthTab('login')}
+                            className="font-bold underline hover:text-red-900 dark:hover:text-red-100 cursor-pointer"
+                          >
+                            Sign In with Email
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => switchAuthTab('reset')}
+                          className="font-bold underline hover:text-red-900 dark:hover:text-red-100 cursor-pointer"
+                        >
+                          Reset Password
+                        </button>
+                        {authErrorCode !== 'auth/account-exists-with-different-credential' && (
+                          <button
+                            type="button"
+                            onClick={() => switchAuthTab('register')}
+                            className="font-bold underline hover:text-red-900 dark:hover:text-red-100 cursor-pointer"
+                          >
+                            Create New Account
+                          </button>
+                        )}
+                      </>
+                    )}
                   </div>
                 )}
               </div>
