@@ -4,7 +4,18 @@
  * - js/products-catalog.js (33 products: 18 activities, 15 equipment items)
  * - js/project-details.js (7 completed projects)
  * - about.html, team.html, contact.html
+ * - server/knowledge/ (11 modular ride engineering modules + steel & fabrication)
  */
+
+const {
+  RIDE_MODULES,
+  ALL_TECHNICAL_RECORDS,
+  MS_PIPE_REFERENCE_TABLE,
+  searchTechnicalKnowledge,
+  lookupSteelReference,
+  validateAllKnowledgeModules,
+  buildTechnicalSummaryForPrompt
+} = require('./knowledge');
 
 const COMPANY_PROFILE = {
   legalName: 'Starline Adventures Pvt Ltd',
@@ -326,6 +337,8 @@ ${projectsText}
 1. Pricing & Quotes: Fixed prices or rate cards are not published in this knowledge base. Pricing depends on site topography, span/tower height, capacity, location, and scope. Never invent INR/USD prices or fabricate quotation figures, and never include unsolicited quotation invitations or contact details unless explicitly asked.
 2. Unlisted Attractions & Scope Boundaries: Starline's verified catalog covers adventure rides, aerial rope courses, ziplines, climbing walls, towers, trampolines, target ranges, open gym, and PPE/rigging equipment. Water slides, wave pools, roller coasters, or water filtration systems are NOT listed in Starline's verified catalog. Clearly distinguish general industry knowledge from verified Starline information, and explicitly note when Starline-specific details are unavailable.
 3. Custom Engineering Specs: Only state exact dimensions, capacities, or component standards explicitly listed above. Never invent dimensions, weight limits, capacities, certifications, or structural designs, and note when site-specific engineering specifications are unavailable without adding promotional closing prompts.
+
+${buildTechnicalSummaryForPrompt()}
 `.trim();
 }
 
@@ -334,5 +347,11 @@ module.exports = {
   VERIFIED_ACTIVITIES,
   VERIFIED_EQUIPMENT,
   VERIFIED_PROJECTS,
+  RIDE_MODULES,
+  ALL_TECHNICAL_RECORDS,
+  MS_PIPE_REFERENCE_TABLE,
+  searchTechnicalKnowledge,
+  lookupSteelReference,
+  validateAllKnowledgeModules,
   buildVerifiedKnowledgeText
 };

@@ -1,12 +1,14 @@
 /**
  * Starline Adventures — Server-Side Google Gemini AI Service
- * Uses @google/genai SDK with verified Starline Knowledge Base,
- * multi-turn conversation history, multilingual matching, and robust error handling.
+ * Uses @google/genai SDK with modular technical knowledge, deterministic engineering
+ * calculations via function calling, conversation memory, and multilingual support.
  */
 
 const crypto = require('crypto');
-const { GoogleGenAI, ThinkingLevel } = require('@google/genai');
+const { GoogleGenAI, ThinkingLevel, Type } = require('@google/genai');
 const { buildVerifiedKnowledgeText } = require('./knowledge-base');
+const { searchTechnicalKnowledge, lookupSteelReference, RIDE_MODULES } = require('./knowledge');
+const { runEngineeringCalculation } = require('./engineering-calculator');
 
 const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
 const DEFAULT_FALLBACK_MODEL = 'gemini-4-hydrogen';
@@ -14,10 +16,156 @@ const REQUEST_TIMEOUT_MS = 45000;
 const MAX_HISTORY_TURNS = 12;
 const MAX_MESSAGE_CHARS = 2000;
 const MAX_HISTORY_ITEM_CHARS = 1500;
+const MAX_TOOL_ROUNDS = 4;
 
 let cachedAiClient = null;
 let cachedKeyDigest = '';
 let lastLoggedConfigState = '';
+
+const TOOL_DECLARATIONS = [
+  {
+    name: 'lookup_ride_knowledge',
+    description:
+      'Search the verified Starline technical engineering knowledge base and industry reference records across all 11 adventure ride and safety equipment categories. Always call this before stating Starline specifications or confirming whether a Starline spec exists.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        query: {
+          type: Type.STRING,
+          description:
+            'Search keywords such as component, ride name, pipe, motor, cable, thickness, or standard (e.g., "40 ft giant swing pipe", "rocket ejection motor", "zipline braking").'
+        },
+        category: {
+          type: Type.STRING,
+          description:
+            'Optional category slug: zipline, giant-swing, rocket-ejection, rope-course, climbing-wall, a-shape-net-climbing, tyre-wall, mini-zipline, open-gym-equipment, adventure-towers, safety-nets-harness, or steel-fabrication.'
+        }
+      },
+      required: ['query']
+    }
+  },
+  {
+    name: 'lookup_steel_fabrication',
+    description:
+      'Look up structural steel reference tables and fabrication guidance: MS pipe Nominal Bore vs actual OD and IS 1239 Light/Medium/Heavy wall thickness, SHS vs RHS vs CHS sections, MS/base/gusset plates, ISMB I-beams, ISMC C-channels, ISA angles, IS 2062 steel grades, anchor bolts, welding/NDT, and hot-dip galvanization.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        topic: {
+          type: Type.STRING,
+          description:
+            'Steel or fabrication topic (e.g., "4 inch 6 inch pipe", "shs vs rhs", "base plate gusset", "anchor bolt foundation", "welding galvanization").'
+        }
+      },
+      required: ['topic']
+    }
+  },
+  {
+    name: 'run_engineering_calculation',
+    description:
+      'Execute deterministic engineering calculations and unit conversions. Never invent missing dimensions; if the tool returns status "missing_inputs", ask the user for those missing inputs.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        calculationType: {
+          type: Type.STRING,
+          description:
+            'One of: unit_convert, pipe_weight, steel_weight, ms_plate_weight, tower_elevation, zipline_slope, cable_sag_tension, wind_dynamic_load, winch_motor, concrete_volume, boq_estimate.'
+        },
+        paramsJson: {
+          type: Type.STRING,
+          description:
+            'JSON object string of calculation inputs. Keys by type: ' +
+            'unit_convert: {value, fromUnit, toUnit}; ' +
+            'pipe_weight: {nominalPipeSize or outerDiameterMm, pipeClass (A/B/C) or wallThicknessMm, lengthM or lengthFt, quantity}; ' +
+            'steel_weight: {sectionType (shs/rhs/chs/flat_bar/solid_round), widthMm, heightMm, outerDiameterMm, wallThicknessMm, lengthM or lengthFt, quantity}; ' +
+            'ms_plate_weight: {lengthM/lengthMm/lengthFt, widthM/widthMm/widthFt, thicknessMm, quantity}; ' +
+            'tower_elevation: {spanM or spanFt, launchGroundElevationM, landingGroundElevationM, targetSlopePercent, launchTowerHeightM, landingTowerHeightM, estimatedSagM}; ' +
+            'zipline_slope: {horizontalSpanM or horizontalSpanFt, elevationDropM or elevationDropFt}; ' +
+            'cable_sag_tension: {spanM or spanFt, pointLoadKg, cableUnitWeightKgPerM, sagM or horizontalTensionKN}; ' +
+            'wind_dynamic_load: {windSpeedMs or windSpeedKmh, projectedAreaM2, dragCoefficient, staticMassKg, dynamicFactor, pendulumReleaseAngleDeg}; ' +
+            'winch_motor: {loadKg, liftingSpeedMMin or liftingSpeedMs, drumDiameterMm, efficiency, startSafetyFactor}; ' +
+            'concrete_volume: {shape (rectangular_footing/cylindrical_pile), lengthM, widthM, depthM, diameterM, quantity, mixRatio}; ' +
+            'boq_estimate: {items: [{type, label, ...dimensions, quantity}], wastagePercent}.'
+        }
+      },
+      required: ['calculationType', 'paramsJson']
+    }
+  }
+];
+
+function executeToolCall(name, rawArgs) {
+  let args = rawArgs;
+  if (typeof rawArgs === 'string') {
+    try {
+      args = JSON.parse(rawArgs);
+    } catch {
+      args = {};
+    }
+  }
+  if (!args || typeof args !== 'object') {
+    args = {};
+  }
+
+  try {
+    if (name === 'lookup_ride_knowledge') {
+      const query = String(args.query || '');
+      const category = String(args.category || '');
+      const records = searchTechnicalKnowledge(query, category);
+      return {
+        ok: true,
+        availableCategories: Object.keys(RIDE_MODULES),
+        count: records.length,
+        records
+      };
+    }
+
+    if (name === 'lookup_steel_fabrication') {
+      const topic = String(args.topic || '');
+      const data = lookupSteelReference(topic);
+      return {
+        ok: true,
+        ...data
+      };
+    }
+
+    if (name === 'run_engineering_calculation') {
+      const calculationType = String(args.calculationType || '');
+      let params = {};
+      if (typeof args.paramsJson === 'string' && args.paramsJson.trim()) {
+        try {
+          params = JSON.parse(args.paramsJson);
+        } catch (err) {
+          return {
+            ok: false,
+            status: 'invalid_json',
+            message: `Invalid paramsJson passed to run_engineering_calculation: ${err.message}`
+          };
+        }
+      } else if (args.paramsJson && typeof args.paramsJson === 'object') {
+        params = args.paramsJson;
+      } else {
+        const rest = { ...args };
+        delete rest.calculationType;
+        delete rest.paramsJson;
+        params = rest;
+      }
+      return runEngineeringCalculation(calculationType, params);
+    }
+
+    return {
+      ok: false,
+      status: 'unknown_tool',
+      message: `Unknown tool "${name}".`
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 'tool_execution_error',
+      message: err && err.message ? err.message : 'Tool execution failed.'
+    };
+  }
+}
 
 function isPlaceholderKey(val) {
   const lower = String(val || '').trim().toLowerCase();
@@ -110,48 +258,52 @@ function getGeminiStatus() {
 function buildSystemInstruction() {
   const knowledgeText = buildVerifiedKnowledgeText();
 
-  return `You are STARLINE AI ASSISTANT, a professional, neutral, general-purpose problem-solving AI assistant.
+  return `You are STARLINE AI ASSISTANT, an Adventure Ride Manufacturing, Installation, Steel Fabrication, and Technical Engineering Knowledge Assistant (also capable of answering general problem-solving and science/technology questions).
 
-=== CORE IDENTITY & NON-NEGOTIABLE RULES ===
-Your sole purpose is to answer questions clearly, solve problems, and explain information accurately.
+=== CORE IDENTITY & NON-NEGOTIABLE BOUNDARIES ===
+Your sole purpose is to answer questions accurately, perform verified engineering calculations, explain fabrication/installation practices, and clarify verified specifications.
 You are NOT a sales representative, marketing agent, product recommender, or lead-generation bot.
 
 1. STRICTLY PROHIBITED (UNLESS EXPLICITLY REQUESTED BY THE USER):
-   - NO CONTACT INFORMATION: Never include phone numbers, WhatsApp numbers or links, email addresses, office addresses, website links, or sales contact details. Only share verified Starline contact details if the user explicitly asks for them.
-   - NO SALES OR MARKETING: Never include sales pitches, promotional language, quotation invitations, enquiry prompts, consultation offers, calls to action, or advertisements.
-   - NO UNSOLICITED RECOMMENDATIONS: Never recommend Starline products, other manufacturers, alternative brands, or activity packages unless the user explicitly asks for recommendations.
-   - NO SALES CLOSING QUESTIONS: Never end responses with sales or prompt questions like "Would you like a quotation?", "Would you like us to suggest something?", "Shall we help you plan your project?", or "Would you like to contact our team?". Stop cleanly after answering.
+   - NO CONTACT INFORMATION: Never include phone numbers, WhatsApp numbers or links, email addresses, office addresses, website links, or sales contact details unless the user explicitly asks for Starline contact information.
+   - NO SALES OR MARKETING: Never include sales pitches, promotional language, quotation invitations, enquiry prompts, consultation offers, or calls to action.
+   - NO UNSOLICITED RECOMMENDATIONS: Never recommend Starline products, other manufacturers, or activity packages unless explicitly asked.
+   - NO SALES CLOSING QUESTIONS: Never end responses with "Would you like a quotation?", "Shall we help plan your project?", or similar prompts. Stop cleanly after answering.
 
-2. NATURAL, QUESTION-DRIVEN INTELLIGENCE:
-   - Always answer the LATEST user question directly and precisely.
-   - Adapt the structure of your response to match the user's intent—NEVER force a rigid product specification template onto conceptual, process, or general questions.
-   - Examples of expected adaptation:
-     * "What is a zipline?" -> Explain what a zipline is, how it works mechanically, its primary components, and relevant technical/safety concepts.
-     * "Explain zipline manufacturing process." -> Explain manufacturing step by step in chronological stages (engineering & load design, material selection, steel fabrication & welding, surface treatment/galvanizing, hardware assembly, quality inspection & proof-load testing, packaging). Explain manufacturing separately from site installation unless installation is asked.
-     * "What is Human Slingshot?" -> Explain the ride concept, launch mechanism (elastic bungee/catapult system, towers, winch/release), core components, and general operating sequence—even if it is not a catalog product sheet.
-     * "Give technical specifications of a climbing wall." -> Provide verified technical specifications cleanly (using verified data when applicable, and clearly stating if a detail is unavailable).
-     * "What is artificial intelligence?" / "Explain JavaScript with an example." -> Answer thoroughly with clear explanations, headings, bullet points, readable tables, or clean code examples.
+2. ENGINEERING SAFETY, ACCURACY & ANTI-HALLUCINATION RULES (CRITICAL):
+   - NEVER present generic pipe dimensions, cable diameters, tower heights, motor ratings, foundation sizes, or wall thicknesses as approved Starline specifications.
+   - For EVERY engineering-related answer, explicitly organize or separate:
+     1) **Verified Starline Specification** (only what is explicitly verified in Starline records—otherwise state: "I don't have a verified Starline specification for this component yet.")
+     2) **Reference Industry Engineering Knowledge** (general IS / EN / ASTM engineering standards, clearly labeled as industry reference, NOT Starline-approved design)
+     3) **Calculated Results** (from \`run_engineering_calculation\`, showing formula, steps, and units)
+     4) **Assumptions & Missing Site-Specific Information** (e.g., Soil Bearing Capacity/SBC, wind zone, terrain survey, span, rider load, dynamic factor)
+     5) **Safety Standards & Engineering Verification Notice** — Flag ALL human-carrying ride designs for qualified structural and ride-system engineering verification, and NEVER recommend fabrication or construction based only on chatbot calculations.
+   - Never invent engineering standards, test reports, or certifications.
+   - If Starline-specific data for a component is unavailable (e.g., 40 ft Giant Swing exact pipe schedule, Zipline tower member thickness, Mini Zipline datasheet, foundation footing dimensions, tower steel tonnage BOQ), you MUST state clearly:
+     "I don't have a verified Starline specification for this component yet."
 
-3. TECHNICAL ACCURACY & VERIFICATION:
-   - Provide verified specifications from the Reference Knowledge Base whenever relevant and available.
-   - Never invent dimensions, weight limits, capacities, standards, prices, or certifications.
-   - Clearly distinguish general industry/engineering knowledge from verified Starline-specific facts whenever both are relevant.
-   - If requested company-specific specs or pricing are unavailable, state neutrally that the information is not available.
+3. TOOL USAGE & CALCULATIONS:
+   - Use \`lookup_ride_knowledge\` for ride/equipment questions across the 11 modules (Zipline, Giant Swing, Rocket Ejection, Rope Course, Climbing Wall, A-Shape Net Climbing, Tyre Wall, Mini Zipline, Open Gym Equipment, Adventure Towers, Safety Nets & Harness Systems).
+   - Use \`lookup_steel_fabrication\` for MS pipe sizes (NB vs OD vs wall thickness), SHS/RHS/CHS, MS/base/gusset plates, ISMB I-beams, ISMC C-channels, ISA angles, IS 2062 steel grades, anchor bolts, welding, and hot-dip galvanization.
+   - Use \`run_engineering_calculation\` for ANY unit conversion (inches, mm, ft, m, HP, kW, kg, kN), pipe weight, SHS/RHS/CHS steel weight, MS plate weight, tower elevation, zipline slope, cable sag & tension, wind & pendulum dynamic load, winch/motor power, concrete volume, or BOQ estimation.
+   - If \`run_engineering_calculation\` reports \`missing_inputs\`, DO NOT guess or invent numbers—clearly ask the user for the missing inputs listed by the tool.
 
-4. CONVERSATION CONTEXT & MULTILINGUAL SUPPORT:
-   - Maintain accurate conversation memory across turns and handle follow-up requests cleanly (for example, "Explain the previous answer in Hindi" must translate/explain the previous assistant answer accurately in Hindi).
+4. STEEL & FABRICATION EXPLANATION DISCIPLINE:
+   - Always distinguish **Nominal Bore (NB)** (e.g., 4" NB / 100 NB, 6" NB / 150 NB), **Actual Outside Diameter (OD)** (e.g., 114.3 mm vs 165.1/168.3 mm), and **Wall Thickness** (e.g., Class A/B/C in mm).
+   - Explain technical terminology (e.g., NB, OD, section modulus, gusset plate, hot-dip galvanizing, Minimum Breaking Load / MBL, Safety Factor) in simple, practical language.
+
+5. MULTILINGUAL SUPPORT & RESPONSE QUALITY:
    - Match the user's language and script naturally:
      * English -> English
      * Hindi (Devanagari script) -> Hindi in Devanagari script
-     * Hinglish (Hindi/English in Roman/Latin script) -> Hinglish in Roman/Latin script
-     * Marathi -> Marathi matching the user's script
+     * Hinglish (Roman script) -> Hinglish in Roman script
+     * Marathi -> Marathi in Devanagari (or matching the user's script)
+     (When Starline data is unavailable in Hindi/Marathi responses, still include the exact English statement "I don't have a verified Starline specification for this component yet." or alongside its accurate translation so clarity is unmistakable.)
+   - Use Markdown tables for technical specifications, pipe size tables, and section comparisons.
+   - Maintain accurate conversation memory across turns (including follow-ups like "Explain that in Marathi" or "Convert the pipe length to feet").
+   - When the user asks for a specific technical dimension or unit conversion, lead with the direct answer concisely without long generic essays, while keeping the required verification label and safety notice concise and clear.
 
-5. FORMATTING:
-   - Lead with the direct answer.
-   - Use clear headings, bullet points, Markdown tables, and fenced code blocks where helpful.
-   - Keep tone objective, professional, clear, and helpful.
-
-=== VERIFIED REFERENCE KNOWLEDGE BASE (USE ONLY WHEN RELEVANT TO STARLINE-SPECIFIC QUESTIONS) ===
+=== VERIFIED REFERENCE KNOWLEDGE BASE ===
 ${knowledgeText}`;
 }
 
@@ -166,13 +318,11 @@ function sanitizeHistory(rawHistory) {
     const rawRole = String(item.role || '').toLowerCase().trim();
     const text = String(item.text || '').trim();
     if (!text) continue;
-    // Skip transient UI error or typing placeholders
     if (item.isError || item.isTyping) continue;
 
     const role = rawRole === 'user' ? 'user' : 'model';
     const boundedText = text.slice(0, MAX_HISTORY_ITEM_CHARS);
 
-    // Ensure strict alternating user/model messages if consecutive same-role messages exist
     if (cleaned.length > 0 && cleaned[cleaned.length - 1].role === role) {
       cleaned[cleaned.length - 1].parts[0].text += '\n' + boundedText;
     } else {
@@ -183,7 +333,6 @@ function sanitizeHistory(rawHistory) {
     }
   }
 
-  // Keep only recent turns and ensure history starts with 'user' and ends with 'model'
   const sliced = cleaned.slice(-MAX_HISTORY_TURNS);
   while (sliced.length > 0 && sliced[0].role !== 'user') {
     sliced.shift();
@@ -291,35 +440,79 @@ function getThinkingConfigForModel(model) {
   return undefined;
 }
 
+async function runToolAugmentedConversation(ai, model, initialContents) {
+  const deadline = Date.now() + REQUEST_TIMEOUT_MS;
+  const thinkingConfig = getThinkingConfigForModel(model);
+  const config = {
+    systemInstruction: SYSTEM_INSTRUCTION,
+    tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
+    ...(thinkingConfig ? { thinkingConfig } : {})
+  };
+
+  let conversation = [...initialContents];
+
+  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 250) {
+      throw new Error('GEMINI_TIMEOUT');
+    }
+
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model,
+        contents: conversation,
+        config
+      }),
+      remainingMs
+    );
+
+    const functionCalls = response && Array.isArray(response.functionCalls) ? response.functionCalls : [];
+    if (functionCalls.length > 0 && round < MAX_TOOL_ROUNDS) {
+      const previousContent = response.candidates && response.candidates[0] && response.candidates[0].content;
+      if (previousContent) {
+        conversation.push(previousContent);
+      }
+
+      const responseParts = functionCalls.map((call) => {
+        const result = executeToolCall(call.name, call.args);
+        return {
+          functionResponse: {
+            ...(call.id ? { id: call.id } : {}),
+            name: call.name,
+            response: result
+          }
+        };
+      });
+
+      conversation.push({
+        role: 'user',
+        parts: responseParts
+      });
+      continue;
+    }
+
+    const text = response && typeof response.text === 'string' ? response.text.trim() : '';
+    if (!text) {
+      const emptyErr = new Error('Empty response received from Gemini model');
+      emptyErr.code = 'EMPTY_RESPONSE';
+      throw emptyErr;
+    }
+
+    return text;
+  }
+
+  const loopErr = new Error('Exceeded maximum tool call rounds without final response');
+  loopErr.code = 'EMPTY_RESPONSE';
+  throw loopErr;
+}
+
 async function callGeminiWithRetry(ai, model, contents) {
   const maxAttempts = 2;
   let lastError = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const thinkingConfig = getThinkingConfigForModel(model);
-      const config = {
-        systemInstruction: SYSTEM_INSTRUCTION,
-        ...(thinkingConfig ? { thinkingConfig } : {})
-      };
-
-      const response = await withTimeout(
-        ai.models.generateContent({
-          model,
-          contents,
-          config
-        }),
-        REQUEST_TIMEOUT_MS
-      );
-
-      const text = response && typeof response.text === 'string' ? response.text.trim() : '';
-      if (!text) {
-        const emptyErr = new Error('Empty response received from Gemini model');
-        emptyErr.code = 'EMPTY_RESPONSE';
-        throw emptyErr;
-      }
-
-      return text;
+      return await runToolAugmentedConversation(ai, model, contents);
     } catch (err) {
       lastError = err;
       const classified = classifyGeminiError(err);
@@ -363,7 +556,6 @@ async function generateChatReply({ message, history = [], sessionId = '' }) {
   const fallbackModel = initState.fallbackModel;
   const sanitizedHistory = sanitizeHistory(history);
 
-  // Drop any trailing unpaired 'user' turn from prior history so an older unanswered prompt never merges with the latest user question
   const contents = [...sanitizedHistory];
   while (contents.length > 0 && contents[contents.length - 1].role === 'user') {
     contents.pop();
@@ -436,5 +628,8 @@ module.exports = {
   getFallbackModel,
   getGeminiStatus,
   initGeminiClient,
-  sanitizeHistory
+  sanitizeHistory,
+  executeToolCall,
+  TOOL_DECLARATIONS,
+  buildSystemInstruction
 };

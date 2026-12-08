@@ -2038,7 +2038,12 @@ app.use('/quiz-arena', express.static(QUIZ_ARENA_DIR, {
     }
   }
 }));
+const ASSET_EXT_RE = /\.(?:js|mjs|cjs|css|map|json|svg|png|jpe?g|webp|gif|ico|woff2?|ttf|eot|txt|xml)$/i;
+
 app.get('/quiz-arena/*', (req, res, next) => {
+  if (req.path.startsWith('/quiz-arena/assets/') || ASSET_EXT_RE.test(req.path)) {
+    return res.status(404).type('text/plain').send('Not Found');
+  }
   const indexHtml = path.join(QUIZ_ARENA_DIR, 'index.html');
   if (fs.existsSync(indexHtml)) {
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
@@ -2082,8 +2087,13 @@ app.all('/:page', (req, res, next) => {
     return next();
   }
 
-  if (ALLOWED_PAGES.has(pageName.toLowerCase())) {
-    const filePath = path.resolve(ROOT_DIR, pageName.toLowerCase() + '.html');
+  const lowerPage = pageName.toLowerCase();
+  if (ALLOWED_PAGES.has(lowerPage)) {
+    // Redirect trailing-slash page URLs (e.g. /about/) so relative js/ and css/ script tags resolve cleanly
+    if (req.method === 'GET' && req.path.endsWith('/') && req.path.length > 1) {
+      return res.redirect(301, `/${lowerPage}.html`);
+    }
+    const filePath = path.resolve(ROOT_DIR, lowerPage + '.html');
     if (filePath.startsWith(ROOT_DIR + path.sep) && fs.existsSync(filePath)) {
       return res.sendFile(filePath);
     }
@@ -2099,8 +2109,14 @@ app.get('/working.png', (req, res) => {
   res.status(404).send('Not Found');
 });
 
-// Proper 404 handler for unmapped routes
+// Proper 404 handler for unmapped routes (never return HTML for missing JS/CSS/API assets)
 app.use((req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({ ok: false, error: 'API endpoint not found.' });
+  }
+  if (ASSET_EXT_RE.test(req.path) || req.path.startsWith('/js/') || req.path.startsWith('/css/')) {
+    return res.status(404).type('text/plain').send('Not Found');
+  }
   const notFoundPath = path.join(ROOT_DIR, '404.html');
   if (fs.existsSync(notFoundPath)) {
     return res.status(404).sendFile(notFoundPath);
