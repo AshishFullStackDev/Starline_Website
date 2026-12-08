@@ -269,7 +269,9 @@ export interface QuizProfile {
   quizzesCompleted: number;
   dailyStreak?: number;
   lastDailyDate?: string;
+  lastPlayedAt?: string;
   badges: string[];
+  playedCategories?: string[];
   managedVenues?: string[];
   role: 'student' | 'venue_admin' | 'admin';
   createdAt: string;

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowRight,
   Award,
   BookOpen,
@@ -8,57 +9,107 @@ import {
   CheckCircle2,
   Flame,
   MapPin,
+  Play,
   QrCode,
   Radio,
+  RefreshCw,
+  ShieldCheck,
   Trophy,
-  Users,
-  Zap
+  Users
 } from 'lucide-react';
-import { fetchCatalog, fetchLeaderboard, startQuiz } from '../api/quizApi';
+import { fetchCatalog, fetchLeaderboard, resolveVenueTarget, startQuiz } from '../api/quizApi';
+import { fetchFirestoreLeaderboard } from '../services/firestoreQuizStore';
 import { CatalogResponse, LeaderboardEntry } from '../types';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { useAuth } from '../context/AuthContext';
 import { useSound } from '../context/SoundContext';
+import { useLanguage } from '../context/LanguageContext';
+
+const QUICK_ARENA_FALLBACKS = [
+  { id: 'fun-entertainment', label: 'Fun & Games' },
+  { id: 'general-knowledge', label: 'General Knowledge' },
+  { id: 'adventure-park', label: 'Adventure Park' },
+  { id: 'agro-tourism', label: 'Agro Tourism' },
+  { id: 'resort-hotel', label: 'Resort & Hotel' },
+  { id: 'education', label: 'Class 5–10' },
+];
 
 export function HubPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user, profile, getIdToken } = useAuth();
   const { playClick } = useSound();
+  const { t } = useLanguage();
+
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [topPlayers, setTopPlayers] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [launchingDaily, setLaunchingDaily] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [quickArena, setQuickArena] = useState<string>('fun-entertainment');
+  const [launchingQuick, setLaunchingQuick] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
+
+  const venueParam = searchParams.get('venue');
+
+  const loadHubData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [catRes, lbRes, fsLb] = await Promise.all([
+        fetchCatalog(),
+        fetchLeaderboard({ period: 'all-time', classLevel: 'all' }).catch(() => ({ entries: [] as LeaderboardEntry[] })),
+        fetchFirestoreLeaderboard(10).catch(() => [] as LeaderboardEntry[])
+      ]);
+      setCatalog(catRes);
+
+      const mergedMap = new Map<string, LeaderboardEntry>();
+      for (const e of [...(lbRes.entries || []), ...fsLb]) {
+        const prev = mergedMap.get(e.uid);
+        if (!prev || e.totalPoints > prev.totalPoints) {
+          mergedMap.set(e.uid, e);
+        }
+      }
+      const ranked = Array.from(mergedMap.values())
+        .sort((a, b) => (b.points - a.points) || (b.bestScore - a.bestScore))
+        .slice(0, 6)
+        .map((e, idx) => ({ ...e, rank: idx + 1 }));
+      setTopPlayers(ranked);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : t('hub.loadError'));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
 
   useEffect(() => {
     document.title = 'Quiz Arena – Starline Adventures | Learn. Play. Explore. Win.';
-    let active = true;
-    Promise.all([
-      fetchCatalog(),
-      fetchLeaderboard({ period: 'all-time', classLevel: 'all' })
-    ])
-      .then(([catRes, lbRes]) => {
-        if (!active) return;
-        setCatalog(catRes);
-        setTopPlayers((lbRes.entries || []).slice(0, 6));
-      })
-      .catch((err) => console.error(err))
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    void loadHubData();
+  }, [loadHubData]);
 
-  const handleQuickDailyChallenge = async () => {
+  // Direct Venue QR deep-link: /quiz-arena/?venue=resort1 opens right into the matched arena
+  useEffect(() => {
+    if (!venueParam) return;
+    const venues = catalog?.venues || [];
+    const target = resolveVenueTarget(venueParam, venues);
+    // Wait for catalog only if the param is not a built-in alias so custom venue slugs resolve accurately
+    const isKnownBuiltIn = Boolean(target.venue) || ['resort1', 'resort', 'agro1', 'agro', 'park1', 'adventure1', 'school1', 'school'].includes(venueParam.trim().toLowerCase());
+    if (catalog || isKnownBuiltIn) {
+      navigate(`/${target.categorySlug}?venue=${encodeURIComponent(target.venueId)}`, { replace: true });
+    }
+  }, [venueParam, catalog, navigate]);
+
+  const handleQuickPlay = async (arenaOverride?: string) => {
     playClick();
-    setLaunchingDaily(true);
+    setLaunchingQuick(true);
+    setQuickError(null);
+    const chosenArena = arenaOverride || quickArena || 'fun-entertainment';
     try {
       const token = user ? await getIdToken() : null;
       const session = await startQuiz(
         {
-          category: 'general-knowledge',
-          mode: 'daily-challenge',
+          category: chosenArena,
+          classLevel: chosenArena === 'education' ? (profile?.selectedClass || 8) : undefined,
+          mode: 'timed',
           count: 10
         },
         token
@@ -68,12 +119,22 @@ export function HubPage() {
       } catch {}
       navigate('/play', { state: { session } });
     } catch (err) {
-      console.error(err);
-      navigate('/general-knowledge');
+      setQuickError(err instanceof Error ? err.message : t('hub.loadError'));
     } finally {
-      setLaunchingDaily(false);
+      setLaunchingQuick(false);
     }
   };
+
+  if (venueParam) {
+    return (
+      <div className="max-w-lg mx-auto py-16 text-center space-y-4" role="status" aria-live="polite">
+        <div className="w-12 h-12 rounded-full border-4 border-[#B84B06] border-t-transparent animate-spin mx-auto" />
+        <p className="font-display text-lg font-bold text-[#1A1A1A] dark:text-white">
+          {t('common.loading')}
+        </p>
+      </div>
+    );
+  }
 
   const categories = catalog?.categories || [];
   const eduClasses = catalog?.educationClasses || [];
@@ -82,104 +143,195 @@ export function HubPage() {
   const tournaments = (catalog?.tournaments || []).slice(0, 2);
 
   return (
-    <div className="space-y-14">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#1A1A1A] text-white p-6 sm:p-10 lg:p-12 border border-neutral-800 shadow-lg">
-        <div className="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-[#E8771F]/20 blur-3xl pointer-events-none" />
+    <div className="space-y-10 sm:space-y-12">
+      {/* Kid-Friendly Hero with 1 Big Play Now Button & No-Login Quick Play */}
+      <section className="relative overflow-hidden rounded-3xl bg-[#1A1A1A] text-white p-5 sm:p-10 border border-neutral-800 shadow-lg">
+        <div className="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-[#E8771F]/20 blur-3xl pointer-events-none" />
         <div className="absolute -left-24 -bottom-24 w-72 h-72 rounded-full bg-[#FF4500]/15 blur-3xl pointer-events-none" />
 
-        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-8 space-y-5">
-            <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#FFEBD6]">
-              Starline Adventures · Learn. Play. Explore. Win.
+        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+          <div className="lg:col-span-8 space-y-4 sm:space-y-5">
+            <div className="text-xs font-bold uppercase tracking-[0.16em] text-[#FDBA74]">
+              {t('hub.badge')}
             </div>
-            <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08]">
-              One Arena for <span className="text-[#E8771F]">Schools, Resorts, Agro Parks</span> &amp; Live Trivia
+
+            <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.1]">
+              {t('hub.titlePrefix')}{' '}
+              <span className="text-[#FB923C]">{t('hub.titleHighlight')}</span>
             </h1>
-            <p className="text-base sm:text-lg text-neutral-300 max-w-2xl">
-              Explore {catalog?.totalQuestions || 1100} verified questions across 6 specialized arenas—from Class 5–10 syllabus battles and resort family quizzes to real-time WebSocket multiplayer rooms.
+
+            <p className="text-sm sm:text-lg text-neutral-200 max-w-2xl leading-relaxed">
+              {t('hub.subtitle', { count: (catalog?.totalQuestions || 1100).toLocaleString() })}
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+
+            {/* Quick Play Arena Picker */}
+            <div className="space-y-2 pt-1">
+              <div className="text-xs font-semibold text-neutral-300">
+                {t('hub.quickPickLabel')}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(categories.length > 0
+                  ? categories.map((c) => ({ id: c.id, label: c.name.replace(' Arena', '') }))
+                  : QUICK_ARENA_FALLBACKS
+                ).map((item) => {
+                  const active = quickArena === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setQuickArena(item.id);
+                      }}
+                      className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#FFEBD6] text-[#1A1A1A] border-[#FFEBD6]'
+                          : 'bg-white/10 text-neutral-100 border-white/20 hover:border-[#FB923C]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Primary Play Now CTA + Secondary Modes */}
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 pt-1">
               <button
                 type="button"
-                disabled={launchingDaily}
-                onClick={() => void handleQuickDailyChallenge()}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] text-white font-semibold text-sm sm:text-base transition-colors shadow-md cursor-pointer"
+                disabled={launchingQuick}
+                onClick={() => void handleQuickPlay()}
+                className="w-full sm:w-auto min-h-[56px] inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#E8771F] hover:bg-[#FF5A1F] text-[#1A1A1A] font-display font-extrabold text-lg transition-transform active:scale-[0.99] shadow-lg cursor-pointer"
               >
-                <Zap className="w-4 h-4" />
-                {launchingDaily ? 'Starting Daily...' : 'Play Today’s Daily Challenge'}
+                <Play className="w-5 h-5 fill-current" />
+                <span>{launchingQuick ? t('hub.startingQuick') : t('hub.playNow')}</span>
               </button>
-              <Link
-                to="/multiplayer"
-                onClick={() => playClick()}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm sm:text-base transition-colors border border-white/15"
-              >
-                <Radio className="w-4 h-4 text-[#FFEBD6]" />
-                Join Live Multiplayer
-              </Link>
-              <Link
-                to="/venues"
-                onClick={() => playClick()}
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-[#FFEBD6] hover:text-white font-semibold text-sm underline underline-offset-4"
-              >
-                Resort &amp; Park QR Mode
-              </Link>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link
+                  to="/multiplayer"
+                  onClick={() => playClick()}
+                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition-colors border border-white/20"
+                >
+                  <Radio className="w-4 h-4 text-[#FDBA74]" />
+                  {t('hub.joinMultiplayer')}
+                </Link>
+                <Link
+                  to="/venues"
+                  onClick={() => playClick()}
+                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#FDBA74] hover:text-white font-semibold text-sm border border-white/15"
+                >
+                  <QrCode className="w-4 h-4" />
+                  {t('hub.qrMode')}
+                </Link>
+              </div>
             </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-300 font-medium pt-1">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>{t('hub.quickPlayHint')} · {t('hub.privacyBanner')}</span>
+            </div>
+
+            {quickError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-red-950/70 border border-red-400/50 text-xs text-red-100 flex items-center justify-between gap-2"
+              >
+                <span>{quickError}</span>
+                <button
+                  type="button"
+                  onClick={() => void handleQuickPlay()}
+                  className="min-h-[40px] px-3 py-1 rounded-lg bg-white text-[#1A1A1A] font-bold shrink-0 cursor-pointer"
+                >
+                  {t('common.retry')}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Key Platform Metrics */}
           <div className="lg:col-span-4 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
-              <div className="text-xs font-semibold text-neutral-400">Verified Bank</div>
-              <div className="mt-1 font-mono text-2xl sm:text-3xl font-bold text-[#E8771F] tabular-nums">
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-4">
+              <div className="text-xs font-semibold text-neutral-300">Verified Bank</div>
+              <div className="mt-1 font-mono text-2xl sm:text-3xl font-bold text-[#FB923C] tabular-nums">
                 {catalog?.totalQuestions || 1100}
               </div>
-              <div className="mt-1 text-xs text-neutral-300">Questions Active</div>
+              <div className="mt-1 text-xs text-neutral-200">{t('hub.questionsCount', { count: '' }).trim()}</div>
             </div>
-            <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
-              <div className="text-xs font-semibold text-neutral-400">Gaming Zones</div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-4">
+              <div className="text-xs font-semibold text-neutral-300">Gaming Zones</div>
               <div className="mt-1 font-mono text-2xl sm:text-3xl font-bold text-white tabular-nums">
                 {categories.length || 6}
               </div>
-              <div className="mt-1 text-xs text-neutral-300">All Ages &amp; Venues</div>
+              <div className="mt-1 text-xs text-neutral-200">Ages 5–13 &amp; Family</div>
             </div>
-            <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
-              <div className="text-xs font-semibold text-neutral-400">Daily Challenge</div>
-              <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-emerald-400 tabular-nums">
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-4">
+              <div className="text-xs font-semibold text-neutral-300">Daily Challenge</div>
+              <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-emerald-300 tabular-nums">
                 {catalog?.dailyDateKey || 'IST Live'}
               </div>
-              <div className="mt-1 text-xs text-neutral-300">
-                {profile?.dailyStreak ? `${profile.dailyStreak}-Day Streak` : 'Refreshes Midnight IST'}
+              <div className="mt-1 text-xs text-neutral-200">
+                {profile?.dailyStreak ? `${profile.dailyStreak}-Day Streak` : 'Midnight IST'}
               </div>
             </div>
-            <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
-              <div className="text-xs font-semibold text-neutral-400">
-                {profile ? 'Your Points' : 'Guest Quick Play'}
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-4">
+              <div className="text-xs font-semibold text-neutral-300">
+                Your Points
               </div>
-              <div className="mt-1 font-mono text-2xl sm:text-3xl font-bold text-[#FFEBD6] tabular-nums">
-                {profile ? profile.totalPoints : 'Free'}
+              <div className="mt-1 font-mono text-2xl sm:text-3xl font-bold text-[#FDBA74] tabular-nums">
+                {profile?.totalPoints ?? 0}
               </div>
-              <div className="mt-1 text-xs text-neutral-300">
-                {profile ? `${profile.quizzesCompleted} Verified Games` : 'No Sign-Up Needed'}
+              <div className="mt-1 text-xs text-neutral-200">
+                {profile?.quizzesCompleted ?? 0} Games
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 6 Major Gaming Zones */}
+      {/* Friendly Load Error Banner with Retry */}
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-display font-bold text-base text-red-900 dark:text-red-100">
+                {t('hub.loadError')}
+              </p>
+              <p className="text-xs text-red-700 dark:text-red-300 mt-0.5">{loadError}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadHubData()}
+            className="min-h-[48px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-sm font-bold cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-4 h-4" />
+            {t('hub.retry')}
+          </button>
+        </div>
+      )}
+
+      {/* 6 Major Gaming Arenas: Large Icons, Short Descriptions & Question Counts */}
       <section aria-labelledby="arenas-heading">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
           <div>
             <h2 id="arenas-heading" className="font-display text-2xl sm:text-3xl font-bold text-[#1A1A1A] dark:text-white">
-              Six Specialized Gaming Arenas
+              {t('hub.arenasHeading')}
             </h2>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-              From school classrooms and agro-tourism orchards to adventure parks and luxury resorts.
+            <p className="text-sm text-neutral-700 dark:text-neutral-300 mt-1">
+              {t('hub.arenasSub')}
             </p>
           </div>
-          <Link to="/leaderboard" className="text-sm font-semibold text-[#E8771F] hover:text-[#FF4500] inline-flex items-center gap-1">
-            Global &amp; Venue Rankings
+          <Link
+            to="/leaderboard"
+            className="min-h-[48px] text-sm font-bold text-[#B84B06] dark:text-[#FB923C] hover:underline inline-flex items-center gap-1"
+          >
+            {t('hub.fullLeaderboard')}
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -187,97 +339,104 @@ export function HubPage() {
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-64 rounded-2xl bg-neutral-100 dark:bg-neutral-800/60 animate-pulse" />
+              <div key={i} className="h-72 rounded-2xl bg-neutral-200/70 dark:bg-neutral-800/60 animate-pulse" />
             ))}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {categories.map((cat) => (
-              <Link
-                key={cat.id}
-                to={`/${cat.slug}`}
-                onClick={() => playClick()}
-                className={`group rounded-2xl border overflow-hidden transition-all flex flex-col justify-between bg-white dark:bg-[#222222] ${
-                  cat.published
-                    ? 'border-neutral-200 dark:border-neutral-800 hover:border-[#E8771F] hover:shadow-md'
-                    : 'border-neutral-200 dark:border-neutral-800 opacity-65'
-                }`}
-              >
-                <div>
-                  {cat.heroImage && (
-                    <div className="aspect-video w-full overflow-hidden relative bg-neutral-900">
-                      <img
-                        src={cat.heroImage}
-                        alt={cat.heroImageAlt || `${cat.name} – Quiz Arena`}
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          const img = e.currentTarget;
-                          if (img.dataset.fallbackApplied === 'true') return;
-                          img.dataset.fallbackApplied = 'true';
-                          if (cat.fallbackImage) {
-                            img.src = cat.fallbackImage;
-                          }
-                        }}
-                        className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-300"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/10 pointer-events-none" />
-                      <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-white">
-                        <div
-                          className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-md"
-                          style={{ backgroundColor: cat.accentColor || '#E8771F' }}
-                        >
-                          <CategoryIcon iconName={cat.icon} className="w-5 h-5" />
+            {categories.map((cat) => {
+              const shortDescKey = `arena.short.${cat.id}`;
+              const translatedShort = t(shortDescKey);
+              const shortDesc = translatedShort !== shortDescKey ? translatedShort : cat.description;
+
+              return (
+                <Link
+                  key={cat.id}
+                  to={`/${cat.slug}`}
+                  onClick={() => playClick()}
+                  aria-label={`${cat.name} — ${t('hub.questionsCount', { count: cat.questionCount })}`}
+                  className={`group rounded-2xl border-2 overflow-hidden transition-all flex flex-col justify-between bg-white dark:bg-[#222222] ${
+                    cat.published
+                      ? 'border-neutral-200 dark:border-neutral-800 hover:border-[#B84B06] dark:hover:border-[#FB923C] hover:shadow-md'
+                      : 'border-neutral-200 dark:border-neutral-800 opacity-65'
+                  }`}
+                >
+                  <div>
+                    {cat.heroImage && (
+                      <div className="aspect-video w-full overflow-hidden relative bg-neutral-900">
+                        <img
+                          src={cat.heroImage}
+                          alt={cat.heroImageAlt || `${cat.name} – Quiz Arena`}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (img.dataset.fallbackApplied === 'true') return;
+                            img.dataset.fallbackApplied = 'true';
+                            if (cat.fallbackImage) {
+                              img.src = cat.fallbackImage;
+                            }
+                          }}
+                          className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10 pointer-events-none" />
+                        <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-white">
+                          <div
+                            className="w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-lg border-2 border-white/25"
+                            style={{ backgroundColor: cat.accentColor || '#B84B06' }}
+                          >
+                            <CategoryIcon iconName={cat.icon} className="w-7 h-7" />
+                          </div>
+                          <span className="font-mono text-xs font-bold bg-black/75 px-3 py-1.5 rounded-lg tabular-nums border border-white/15">
+                            {t('hub.questionsCount', { count: cat.questionCount })}
+                          </span>
                         </div>
-                        <span className="font-mono text-xs font-bold bg-black/65 backdrop-blur-xs px-2.5 py-1 rounded-md tabular-nums">
-                          {cat.questionCount} Qs
-                        </span>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  <div className="p-5">
-                    <div className="text-xs font-semibold text-[#E8771F]">
-                      {cat.tagline}
+                    <div className="p-5">
+                      <div className="text-xs font-bold text-[#B84B06] dark:text-[#FDBA74]">
+                        {cat.tagline}
+                      </div>
+                      <h3 className="mt-1 font-display text-xl font-bold text-[#1A1A1A] dark:text-white group-hover:text-[#B84B06] dark:group-hover:text-[#FDBA74] transition-colors">
+                        {cat.name}
+                      </h3>
+                      <p className="mt-1.5 text-sm text-neutral-700 dark:text-neutral-200 leading-relaxed">
+                        {shortDesc}
+                      </p>
                     </div>
-                    <h3 className="mt-1 font-display text-xl font-bold text-[#1A1A1A] dark:text-white group-hover:text-[#E8771F] transition-colors">
-                      {cat.name}
-                    </h3>
-                    <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed line-clamp-3">
-                      {cat.description}
-                    </p>
                   </div>
-                </div>
 
-                <div className="px-5 py-3.5 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-xs font-semibold">
-                  <span className="text-neutral-500 dark:text-neutral-400 truncate max-w-[205px]">
-                    {cat.subtopics.slice(0, 3).join(' · ')}
-                  </span>
-                  <span className="text-[#E8771F] inline-flex items-center gap-1 shrink-0">
-                    {cat.published ? 'Enter Arena' : 'Paused'}
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                  </span>
-                </div>
-              </Link>
-            ))}
+                  <div className="px-5 min-h-[52px] border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-sm font-bold">
+                    <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300 truncate max-w-[180px]">
+                      {cat.subtopics.slice(0, 2).join(' · ')}
+                    </span>
+                    <span className="text-[#B84B06] dark:text-[#FB923C] inline-flex items-center gap-1.5 shrink-0">
+                      {cat.published ? t('hub.enterArena') : t('hub.paused')}
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         )}
       </section>
 
       {/* Interactive Game Modes Showcase */}
-      <section className="rounded-3xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+      <section className="rounded-3xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-5 sm:p-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
           <div>
             <h2 className="font-display text-2xl font-bold text-[#1A1A1A] dark:text-white">
-              Nine Ways to Play &amp; Compete
+              {t('hub.modesHeading')}
             </h2>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-              Switch between relaxed syllabus practice, 12-second Rapid Fire blitzes, Family pass-and-play, or live multiplayer rooms.
+            <p className="text-sm text-neutral-700 dark:text-neutral-300 mt-1">
+              Practice, Timed, 12s Rapid Fire, Picture Quizzes, Family pass-and-play &amp; Live Multiplayer.
             </p>
           </div>
-          <Link to="/tournaments" className="text-sm font-semibold text-[#E8771F] hover:underline inline-flex items-center gap-1">
-            View Active Tournaments
+          <Link to="/tournaments" className="min-h-[48px] text-sm font-bold text-[#B84B06] dark:text-[#FB923C] hover:underline inline-flex items-center gap-1">
+            {t('nav.tournaments')}
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -296,26 +455,23 @@ export function HubPage() {
               <Link
                 key={gm.id}
                 to={target}
-                className="rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-[#E8771F] p-4 transition-colors flex flex-col justify-between bg-neutral-50/70 dark:bg-[#1A1A1A]"
+                className="min-h-[120px] rounded-2xl border border-neutral-200 dark:border-neutral-800 hover:border-[#B84B06] dark:hover:border-[#FB923C] p-4 transition-colors flex flex-col justify-between bg-neutral-50/80 dark:bg-[#1A1A1A]"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display font-bold text-base text-[#1A1A1A] dark:text-white">
                       {gm.name}
                     </span>
-                    <span className="font-mono text-xs font-bold text-[#E8771F] tabular-nums">
+                    <span className="font-mono text-xs font-bold text-[#B84B06] dark:text-[#FB923C] tabular-nums">
                       {gm.timed ? `${gm.defaultSecondsPerQuestion}s/Q` : 'Untimed'}
                     </span>
                   </div>
-                  <div className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 mt-0.5">
-                    {gm.tagline}
-                  </div>
-                  <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
+                  <p className="mt-1.5 text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed">
                     {gm.description}
                   </p>
                 </div>
-                <div className="mt-3 text-xs font-bold text-[#E8771F] inline-flex items-center gap-1">
-                  Launch {gm.name} <ArrowRight className="w-3.5 h-3.5" />
+                <div className="mt-3 text-xs font-bold text-[#B84B06] dark:text-[#FB923C] inline-flex items-center gap-1">
+                  {t('hub.playNow')} <ArrowRight className="w-3.5 h-3.5" />
                 </div>
               </Link>
             );
@@ -324,30 +480,30 @@ export function HubPage() {
       </section>
 
       {/* Education Arena Quick Launcher */}
-      <section className="rounded-3xl bg-[#FFEBD6]/55 dark:bg-[#222222] border border-[#E8771F]/25 dark:border-neutral-800 p-6 sm:p-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+      <section className="rounded-3xl bg-[#FFEBD6]/65 dark:bg-[#222222] border border-[#E8771F]/30 dark:border-neutral-800 p-5 sm:p-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
           <div>
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#E8771F]">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#9A3D04] dark:text-[#FDBA74]">
               <BookOpen className="w-4 h-4" />
-              Maharashtra State Board · CBSE Extensible
+              Maharashtra State Board · CBSE Ready
             </div>
             <h2 className="font-display text-2xl font-bold text-[#1A1A1A] dark:text-white mt-1">
-              Education Arena: Classes 5 to 10
+              {t('hub.eduHeading')}
             </h2>
-            <p className="text-sm text-neutral-700 dark:text-neutral-300 mt-1">
-              100 verified syllabus questions per class across Maths, Science, EVS, History, Geography, Civics, English &amp; Computer Science.
+            <p className="text-sm text-neutral-800 dark:text-neutral-300 mt-1">
+              {t('hub.eduSub')}
             </p>
           </div>
           <Link
             to="/education"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1A1A1A] dark:bg-[#E8771F] text-white text-sm font-semibold hover:bg-[#E8771F] transition-colors shrink-0 self-start"
+            className="min-h-[48px] inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#1A1A1A] dark:bg-[#B84B06] text-white text-sm font-bold hover:bg-[#B84B06] transition-colors shrink-0 self-start"
           >
-            Customize Subject &amp; Difficulty
+            {t('hub.enterArena')}
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {(eduClasses.length > 0
             ? eduClasses
             : [5, 6, 7, 8, 9, 10].map((cls) => ({
@@ -361,16 +517,13 @@ export function HubPage() {
             <Link
               key={item.classLevel}
               to={`/education?class=${item.classLevel}`}
-              className="rounded-2xl bg-white dark:bg-[#1A1A1A] border border-neutral-200 dark:border-neutral-800 hover:border-[#E8771F] p-4 transition-all group"
+              className="min-h-[88px] rounded-2xl bg-white dark:bg-[#1A1A1A] border border-neutral-200 dark:border-neutral-800 hover:border-[#B84B06] p-4 transition-all group flex flex-col justify-center"
             >
-              <div className="font-display text-lg font-extrabold text-[#1A1A1A] dark:text-white group-hover:text-[#E8771F]">
+              <div className="font-display text-lg font-extrabold text-[#1A1A1A] dark:text-white group-hover:text-[#B84B06] dark:group-hover:text-[#FDBA74]">
                 {item.label}
               </div>
-              <div className="mt-1 font-mono text-xs font-semibold text-[#E8771F] tabular-nums">
-                {item.totalQuestions} Questions
-              </div>
-              <div className="mt-2 text-[11px] text-neutral-500 dark:text-neutral-400">
-                {Object.keys(item.subjects || {}).length || 6} Subjects
+              <div className="mt-1 font-mono text-xs font-bold text-[#B84B06] dark:text-[#FB923C] tabular-nums">
+                {t('hub.questionsCount', { count: item.totalQuestions })}
               </div>
             </Link>
           ))}
@@ -379,19 +532,19 @@ export function HubPage() {
 
       {/* Partner Venues & QR Play Strip */}
       {venues.length > 0 && (
-        <section className="space-y-5">
+        <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#E8771F] flex items-center gap-1.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#B84B06] dark:text-[#FDBA74] flex items-center gap-1.5">
                 <QrCode className="w-4 h-4" />
-                Venue QR Play Mode
+                {t('hub.qrMode')}
               </div>
               <h2 className="font-display text-2xl font-bold text-[#1A1A1A] dark:text-white mt-1">
-                Play at Starline Partner Resorts, Farms &amp; Parks
+                {t('hub.venuesHeading')}
               </h2>
             </div>
-            <Link to="/venues" className="text-sm font-semibold text-[#E8771F] hover:underline inline-flex items-center gap-1">
-              Explore All Partner Venues <ArrowRight className="w-4 h-4" />
+            <Link to="/venues" className="min-h-[48px] text-sm font-bold text-[#B84B06] dark:text-[#FB923C] hover:underline inline-flex items-center gap-1">
+              {t('nav.venues')} <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
 
@@ -400,17 +553,19 @@ export function HubPage() {
               <Link
                 key={v.id}
                 to={`/venue/${v.slug}`}
-                className="rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 hover:border-[#E8771F] p-5 transition-all flex flex-col justify-between gap-4"
+                className="rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 hover:border-[#B84B06] p-5 transition-all flex flex-col justify-between gap-4"
               >
                 <div className="flex items-center gap-3">
                   <img
                     src={v.logoUrl}
                     alt={v.name}
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="w-12 h-12 rounded-xl object-cover border border-neutral-200 dark:border-neutral-700 shrink-0"
                   />
                   <div className="min-w-0">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#E8771F]">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#B84B06] dark:text-[#FDBA74]">
                       {v.type.replace('-', ' ')}
                     </div>
                     <h3 className="font-display font-bold text-base text-[#1A1A1A] dark:text-white truncate">
@@ -418,13 +573,13 @@ export function HubPage() {
                     </h3>
                   </div>
                 </div>
-                <div className="text-xs text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 shrink-0 text-[#E8771F]" />
+                <div className="text-xs text-neutral-600 dark:text-neutral-300 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 shrink-0 text-[#B84B06] dark:text-[#FB923C]" />
                   <span className="truncate">{v.location}</span>
                 </div>
-                <div className="text-xs font-bold text-[#E8771F] flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800">
-                  <span>Open Venue Portal &amp; QR</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                <div className="text-xs font-bold text-[#B84B06] dark:text-[#FB923C] flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800">
+                  <span>{t('hub.openPortal')}</span>
+                  <ArrowRight className="w-4 h-4" />
                 </div>
               </Link>
             ))}
@@ -434,27 +589,27 @@ export function HubPage() {
 
       {/* Bottom Split: Live Top Leaderboard + Live Tournaments & Fair Play */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6">
+        <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2.5">
-              <Trophy className="w-5 h-5 text-[#E8771F]" />
+              <Trophy className="w-5 h-5 text-[#B84B06] dark:text-[#FB923C]" />
               <h2 className="font-display text-xl font-bold text-[#1A1A1A] dark:text-white">
-                All-Time Champions
+                {t('hub.champions')}
               </h2>
             </div>
-            <Link to="/leaderboard" className="text-xs font-semibold text-[#E8771F] hover:underline">
-              Full Leaderboard →
+            <Link to="/leaderboard" className="min-h-[44px] inline-flex items-center text-xs font-bold text-[#B84B06] dark:text-[#FB923C] hover:underline">
+              {t('hub.fullLeaderboard')} →
             </Link>
           </div>
 
           {topPlayers.length === 0 ? (
             <div className="py-8 text-center rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-dashed border-neutral-200 dark:border-neutral-800 px-4">
-              <Users className="w-8 h-8 text-[#E8771F] mx-auto mb-2" />
+              <Users className="w-8 h-8 text-[#B84B06] dark:text-[#FB923C] mx-auto mb-2" />
               <p className="text-sm font-semibold text-[#1A1A1A] dark:text-white">
                 Be the First Verified Champion
               </p>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-                Play any quiz as a guest or sign in to record verified points on the live board.
+              <p className="text-xs text-neutral-600 dark:text-neutral-300 mt-1">
+                Complete any quiz or multiplayer match to record verified points on the live board.
               </p>
             </div>
           ) : (
@@ -462,10 +617,10 @@ export function HubPage() {
               {topPlayers.map((entry) => (
                 <div key={entry.uid} className="py-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className={`w-7 h-7 rounded-lg font-mono text-xs font-bold flex items-center justify-center shrink-0 tabular-nums ${
+                    <span className={`w-8 h-8 rounded-lg font-mono text-xs font-bold flex items-center justify-center shrink-0 tabular-nums ${
                       entry.rank === 1
-                        ? 'bg-[#E8771F] text-white'
-                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200'
+                        ? 'bg-[#B84B06] text-white'
+                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200'
                     }`}>
                       #{entry.rank}
                     </span>
@@ -473,12 +628,12 @@ export function HubPage() {
                       <div className="text-sm font-semibold text-[#1A1A1A] dark:text-white truncate">
                         {entry.displayName}
                       </div>
-                      <div className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+                      <div className="text-xs text-neutral-600 dark:text-neutral-400 truncate">
                         {entry.schoolName ? `${entry.schoolName} · ` : ''}Class {entry.selectedClass} · {entry.quizzesCompleted} quizzes
                       </div>
                     </div>
                   </div>
-                  <div className="font-mono text-sm font-bold text-[#E8771F] tabular-nums shrink-0">
+                  <div className="font-mono text-sm font-bold text-[#B84B06] dark:text-[#FB923C] tabular-nums shrink-0">
                     {entry.points} pts
                   </div>
                 </div>
@@ -487,47 +642,47 @@ export function HubPage() {
           )}
         </div>
 
-        <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6 flex flex-col justify-between space-y-5">
+        <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-5 sm:p-6 flex flex-col justify-between space-y-5">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Flame className="w-5 h-5 text-[#FF4500]" />
+                <Flame className="w-5 h-5 text-[#B84B06] dark:text-[#FB923C]" />
                 <h2 className="font-display text-xl font-bold text-[#1A1A1A] dark:text-white">
-                  Active Tournaments &amp; Fair Play
+                  {t('hub.tournamentsTitle')}
                 </h2>
               </div>
-              <Link to="/tournaments" className="text-xs font-semibold text-[#E8771F] hover:underline">
-                All Cups →
+              <Link to="/tournaments" className="min-h-[44px] inline-flex items-center text-xs font-bold text-[#B84B06] dark:text-[#FB923C] hover:underline">
+                {t('nav.tournaments')} →
               </Link>
             </div>
 
             {tournaments.length > 0 && (
               <div className="space-y-2.5 mb-4">
-                {tournaments.map((t) => (
+                {tournaments.map((tour) => (
                   <Link
-                    key={t.id}
+                    key={tour.id}
                     to="/tournaments"
-                    className="block p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-[#E8771F] transition-colors"
+                    className="block p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-[#B84B06] transition-colors"
                   >
                     <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-[#E8771F] uppercase">{t.status}</span>
-                      <span className="font-mono text-neutral-500 tabular-nums">{t.questionCount} Qs</span>
+                      <span className="text-[#B84B06] dark:text-[#FB923C] uppercase">{tour.status}</span>
+                      <span className="font-mono text-neutral-600 dark:text-neutral-300 tabular-nums">{tour.questionCount} Qs</span>
                     </div>
                     <div className="font-display font-bold text-sm text-[#1A1A1A] dark:text-white mt-0.5">
-                      {t.title}
+                      {tour.title}
                     </div>
                   </Link>
                 ))}
               </div>
             )}
 
-            <ul className="space-y-2.5 text-xs text-neutral-600 dark:text-neutral-300">
+            <ul className="space-y-2.5 text-xs text-neutral-700 dark:text-neutral-300">
               <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#E8771F] mt-0.5 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#B84B06] dark:text-[#FB923C] mt-0.5 shrink-0" />
                 <span>Server-locked sessions &amp; WebSocket timing prevent score tampering.</span>
               </li>
               <li className="flex items-start gap-2">
-                <Calendar className="w-4 h-4 text-[#E8771F] mt-0.5 shrink-0" />
+                <Calendar className="w-4 h-4 text-[#B84B06] dark:text-[#FB923C] mt-0.5 shrink-0" />
                 <span>Build Daily IST Streaks and earn 8 verified achievement badges.</span>
               </li>
             </ul>
@@ -535,10 +690,10 @@ export function HubPage() {
 
           <Link
             to="/profile"
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#E8771F] text-[#E8771F] hover:bg-[#E8771F] hover:text-white font-semibold text-sm transition-colors"
+            className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-[#B84B06] text-[#B84B06] dark:border-[#FB923C] dark:text-[#FB923C] hover:bg-[#B84B06] hover:text-white dark:hover:bg-[#FB923C] dark:hover:text-[#1A1A1A] font-bold text-sm transition-colors"
           >
             <Award className="w-4 h-4" />
-            {user ? 'View My Badges & Streaks' : 'Sign In for Streaks & Badges'}
+            {user ? 'View My Badges & Streaks' : t('nav.signIn')}
           </Link>
         </div>
       </section>

@@ -38,16 +38,21 @@
     },
     "User": {
       "title": "User",
-      "description": "User profile records",
+      "description": "Authenticated Quiz Arena player account records",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128 },
         "email": { "type": "string", "format": "email", "maxLength": 120 },
-        "displayName": { "type": "string", "maxLength": 100 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
         "photoURL": { "type": "string", "maxLength": 500 },
-        "createdAt": { "type": "string", "maxLength": 64 }
+        "role": { "type": "string", "enum": ["student", "venue_admin", "admin"], "maxLength": 24 },
+        "selectedClass": { "type": "number" },
+        "schoolName": { "type": "string", "maxLength": 120 },
+        "lastLoginAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["uid", "email", "createdAt"]
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
     },
     "ChatbotLead": {
       "title": "ChatbotLead",
@@ -75,7 +80,7 @@
     },
     "QuizProfile": {
       "title": "QuizProfile",
-      "description": "Student, guest-upgraded, venue admin, and platform player profiles for Quiz Arena",
+      "description": "Player, student, venue admin, and platform profiles with cumulative Quiz Arena progress",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128 },
@@ -89,7 +94,9 @@
         "quizzesCompleted": { "type": "number" },
         "dailyStreak": { "type": "number" },
         "lastDailyDate": { "type": "string", "maxLength": 20 },
+        "lastPlayedAt": { "type": "string", "maxLength": 64 },
         "badges": { "type": "array" },
+        "playedCategories": { "type": "array" },
         "managedVenues": { "type": "array" },
         "role": { "type": "string", "enum": ["student", "venue_admin", "admin"], "maxLength": 24 },
         "createdAt": { "type": "string", "maxLength": 64 },
@@ -142,7 +149,7 @@
     },
     "QuizResult": {
       "title": "QuizResult",
-      "description": "Server-verified quiz attempt result",
+      "description": "Verified quiz attempt result and activity history record",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },

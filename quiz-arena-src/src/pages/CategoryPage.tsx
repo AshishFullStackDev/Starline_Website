@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -12,13 +12,16 @@ import {
   Plus,
   Trash2,
   Radio,
-  Gauge
+  Gauge,
+  QrCode,
+  RefreshCw
 } from 'lucide-react';
-import { fetchCatalog, startQuiz } from '../api/quizApi';
+import { fetchCatalog, resolveVenueTarget, startQuiz } from '../api/quizApi';
 import { CatalogResponse, DifficultyFilter, QuizMode } from '../types';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { useAuth } from '../context/AuthContext';
 import { useSound } from '../context/SoundContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface CategoryPageProps {
   categoryId: string;
@@ -39,6 +42,7 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, profile, getIdToken } = useAuth();
   const { playClick } = useSound();
+  const { t } = useLanguage();
 
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [selectedClass, setSelectedClass] = useState<number>(() => {
@@ -74,26 +78,20 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
     }
   }, [searchParams, profile?.selectedClass]);
 
-  useEffect(() => {
-    let active = true;
+  const loadArenaCatalog = useCallback(() => {
     setLoading(true);
-    setSelectedSubject('all');
-    setDifficulty('all');
     setError(null);
     fetchCatalog()
-      .then((res) => {
-        if (active) setCatalog(res);
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : 'Failed to load arena');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [categoryId]);
+      .then((res) => setCatalog(res))
+      .catch((err) => setError(err instanceof Error ? err.message : t('hub.loadError')))
+      .finally(() => setLoading(false));
+  }, [t]);
+
+  useEffect(() => {
+    setSelectedSubject('all');
+    setDifficulty('all');
+    loadArenaCatalog();
+  }, [categoryId, loadArenaCatalog]);
 
   const resolvedId = useMemo(() => {
     const alias = catalog?.categoryAliases?.[categoryId];
@@ -105,10 +103,11 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
     [catalog, resolvedId]
   );
 
-  const venueMeta = useMemo(
-    () => (venueIdParam ? catalog?.venues.find((v) => v.id === venueIdParam || v.slug === venueIdParam) || null : null),
-    [catalog, venueIdParam]
+  const venueTarget = useMemo(
+    () => (venueIdParam ? resolveVenueTarget(venueIdParam, catalog?.venues || []) : null),
+    [catalog?.venues, venueIdParam]
   );
+  const venueMeta = venueTarget?.venue || null;
 
   useEffect(() => {
     if (categoryMeta) {
@@ -159,25 +158,27 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
     setFamilyPlayers((prev) => prev.map((p, i) => (i === idx ? val : p)));
   };
 
-  const handleStart = async () => {
+  const launchQuiz = async (instantQuick = false) => {
     playClick();
     setError(null);
     setStarting(true);
     try {
       const token = user ? await getIdToken() : null;
-      const effectiveCount =
-        mode === 'daily-challenge'
-          ? 10
-          : mode === 'full'
-          ? Math.min(100, maxAvailableForFilter)
-          : Math.min(questionCount, maxAvailableForFilter);
+      const effectiveMode: QuizMode = instantQuick ? 'timed' : mode;
+      const effectiveCount = instantQuick
+        ? 10
+        : mode === 'daily-challenge'
+        ? 10
+        : mode === 'full'
+        ? Math.min(100, maxAvailableForFilter)
+        : Math.min(questionCount, maxAvailableForFilter);
 
       const cleanFamilyPlayers =
-        mode === 'family-challenge'
+        effectiveMode === 'family-challenge'
           ? familyPlayers.map((s) => s.trim()).filter(Boolean)
           : undefined;
 
-      if (mode === 'family-challenge' && (!cleanFamilyPlayers || cleanFamilyPlayers.length < 2)) {
+      if (effectiveMode === 'family-challenge' && (!cleanFamilyPlayers || cleanFamilyPlayers.length < 2)) {
         throw new Error('Add at least 2 players for Family & Group Challenge.');
       }
 
@@ -186,11 +187,11 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
           category: resolvedId,
           classLevel: resolvedId === 'education' ? selectedClass : undefined,
           board: resolvedId === 'education' ? board : undefined,
-          subject: selectedSubject,
-          difficulty,
-          mode,
+          subject: instantQuick ? 'all' : selectedSubject,
+          difficulty: instantQuick ? 'all' : difficulty,
+          mode: effectiveMode,
           count: Math.max(1, effectiveCount),
-          venueId: venueMeta?.id || venueIdParam,
+          venueId: venueTarget?.venueId || venueIdParam,
           players: cleanFamilyPlayers,
           guestName: guestName.trim() || undefined
         },
@@ -210,21 +211,35 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <div className="h-44 rounded-3xl bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
-        <div className="h-72 rounded-2xl bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
+      <div className="space-y-6" role="status" aria-live="polite">
+        <div className="h-44 rounded-3xl bg-neutral-200/70 dark:bg-neutral-800 animate-pulse" />
+        <div className="h-72 rounded-2xl bg-neutral-200/70 dark:bg-neutral-800 animate-pulse" />
       </div>
     );
   }
 
   if (!categoryMeta) {
     return (
-      <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#222222] p-8 text-center">
-        <p className="text-lg font-semibold text-[#1A1A1A] dark:text-white">Gaming arena not found.</p>
-        <Link to="/" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#E8771F]">
-          <ArrowLeft className="w-4 h-4" />
-          Back to Arena Hub
-        </Link>
+      <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#222222] p-8 text-center space-y-4">
+        <p className="text-lg font-semibold text-[#1A1A1A] dark:text-white">
+          {error || 'Gaming arena not found.'}
+        </p>
+        <div className="flex flex-wrap justify-center gap-3">
+          {error && (
+            <button
+              type="button"
+              onClick={loadArenaCatalog}
+              className="min-h-[48px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B84B06] text-white text-sm font-bold cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+              {t('common.retry')}
+            </button>
+          )}
+          <Link to="/" className="min-h-[48px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm font-bold text-[#1A1A1A] dark:text-white">
+            <ArrowLeft className="w-4 h-4" />
+            {t('play.goHub')}
+          </Link>
+        </div>
       </div>
     );
   }
@@ -232,56 +247,95 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
   const isPublished = categoryMeta.published && (resolvedId !== 'education' || classMeta?.published !== false);
 
   const modeCards: Array<{ id: QuizMode; title: string; desc: string }> = [
-    { id: 'practice', title: 'Practice Mode', desc: '45s/Q · Reveal verified answer & explanation anytime' },
-    { id: 'timed', title: 'Timed Challenge', desc: '25s/Q · Classic speed & accuracy challenge' },
-    { id: 'rapid-fire', title: 'Rapid Fire', desc: '12s/Q blitz · Live answer streak combo tracker' },
-    { id: 'picture-quiz', title: 'Picture & Visual Quiz', desc: 'Photos, logos, landmarks, spot-the-difference & emojis' },
-    { id: 'daily-challenge', title: 'Daily Challenge', desc: '10 daily IST-seeded questions for streak rewards' },
-    { id: 'family-challenge', title: 'Family & Group Mode', desc: 'Turn-based pass-and-play for 2–6 players' },
-    { id: 'full', title: 'Full Bank Test', desc: `Complete up to ${Math.min(100, maxAvailableForFilter)} questions` }
+    { id: 'practice', title: 'Practice Mode', desc: '45s/Q · Check answer & explanation' },
+    { id: 'timed', title: 'Timed Challenge', desc: '25s/Q · Classic speed & accuracy' },
+    { id: 'rapid-fire', title: 'Rapid Fire', desc: '12s/Q blitz · Live streak combo' },
+    { id: 'picture-quiz', title: 'Picture & Visual Quiz', desc: 'Photos, logos, landmarks & emojis' },
+    { id: 'daily-challenge', title: 'Daily Challenge', desc: '10 daily IST-seeded questions' },
+    { id: 'family-challenge', title: 'Family & Group Mode', desc: 'Pass-and-play for 2–6 players' },
+    { id: 'full', title: 'Full Bank Test', desc: `Up to ${Math.min(100, maxAvailableForFilter)} questions` }
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <div>
         <Link
           to={venueMeta ? `/venue/${venueMeta.slug}` : '/'}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-600 dark:text-neutral-400 hover:text-[#E8771F] mb-4"
+          className="inline-flex items-center gap-2 min-h-[48px] text-sm font-bold text-neutral-700 dark:text-neutral-300 hover:text-[#B84B06] dark:hover:text-[#FDBA74] mb-2"
         >
           <ArrowLeft className="w-4 h-4" />
-          {venueMeta ? `Back to ${venueMeta.name}` : 'All Six Gaming Arenas'}
+          {venueMeta ? t('cat.backVenue', { venue: venueMeta.name }) : t('cat.allArenas')}
         </Link>
 
+        {/* Venue QR Direct Welcome & 1-Tap Launch */}
+        {venueIdParam && (
+          <div className="mb-4 rounded-2xl bg-[#FFEBD6] dark:bg-[#2A1D12] border-2 border-[#E8771F] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-12 h-12 rounded-xl bg-[#B84B06] text-white flex items-center justify-center shrink-0">
+                <QrCode className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[#9A3D04] dark:text-[#FDBA74]">
+                  QR Play Ready · {categoryMeta.name}
+                </div>
+                <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#1A1A1A] dark:text-white">
+                  {t('cat.venueWelcome', { venue: venueMeta?.name || venueIdParam })}
+                </h2>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={starting || !isPublished}
+              onClick={() => void launchQuiz(true)}
+              className="min-h-[52px] w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#B84B06] hover:bg-[#9A3D04] text-white font-display font-bold text-base shadow-md cursor-pointer shrink-0"
+            >
+              <Play className="w-5 h-5 fill-current" />
+              {starting ? t('cat.starting') : t('cat.venueInstantPlay')}
+            </button>
+          </div>
+        )}
+
         {/* Arena Header */}
-        <div className="rounded-3xl bg-[#1A1A1A] text-white p-6 sm:p-8 border border-neutral-800 relative overflow-hidden">
-          <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+        <div className="rounded-3xl bg-[#1A1A1A] text-white p-5 sm:p-8 border border-neutral-800 relative overflow-hidden">
+          <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
               <div
                 className="w-16 h-16 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-md"
-                style={{ backgroundColor: categoryMeta.accentColor || '#E8771F' }}
+                style={{ backgroundColor: categoryMeta.accentColor || '#B84B06' }}
               >
                 <CategoryIcon iconName={categoryMeta.icon} className="w-8 h-8" />
               </div>
               <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-[#FFEBD6]">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#FDBA74]">
                   {venueMeta ? `${venueMeta.name} · ` : ''}{categoryMeta.tagline}
                 </div>
                 <h1 className="font-display text-2xl sm:text-4xl font-extrabold mt-1">
                   {categoryMeta.name}
                 </h1>
-                <p className="text-sm sm:text-base text-neutral-300 mt-2 max-w-3xl">
+                <p className="text-sm sm:text-base text-neutral-200 mt-2 max-w-3xl">
                   {categoryMeta.description}
                 </p>
               </div>
             </div>
 
-            <Link
-              to={`/multiplayer?category=${resolvedId}`}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white whitespace-nowrap self-start lg:self-center shrink-0"
-            >
-              <Radio className="w-4 h-4 text-[#E8771F]" />
-              Host Live Multiplayer Room
-            </Link>
+            <div className="flex flex-wrap gap-2.5 self-start lg:self-center shrink-0">
+              <button
+                type="button"
+                disabled={starting || !isPublished}
+                onClick={() => void launchQuiz(true)}
+                className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#E8771F] hover:bg-[#FF5A1F] text-[#1A1A1A] font-display font-extrabold text-sm cursor-pointer"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                {t('hub.playNow')} (10Q)
+              </button>
+              <Link
+                to={`/multiplayer?category=${resolvedId}`}
+                className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white whitespace-nowrap"
+              >
+                <Radio className="w-4 h-4 text-[#FDBA74]" />
+                {t('cat.hostMultiplayer')}
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -289,8 +343,8 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
       {/* Adventure Safety Awareness Disclaimer */}
       {categoryMeta.safetyNotice && (
         <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 p-4 flex items-start gap-3">
-          <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div className="text-xs sm:text-sm text-amber-900 dark:text-amber-200">
+          <ShieldAlert className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="text-xs sm:text-sm text-amber-950 dark:text-amber-200">
             <strong className="font-bold">Safety Awareness Notice:</strong> {categoryMeta.safetyNotice}
           </div>
         </div>
@@ -298,26 +352,26 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
 
       {/* Education Arena Class & Board Picker */}
       {resolvedId === 'education' && (
-        <section className="rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6 space-y-5">
+        <section className="rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-5 sm:p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="font-display text-xl font-bold text-[#1A1A1A] dark:text-white flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-[#E8771F]" />
-                1. Select Class &amp; Syllabus Board
+                <BookOpen className="w-5 h-5 text-[#B84B06] dark:text-[#FB923C]" />
+                {t('cat.selectClass')}
               </h2>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-                100 verified syllabus-matched questions for every class from 5 to 10.
+              <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1">
+                {t('hub.eduSub')}
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <label htmlFor="board-select" className="text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+              <label htmlFor="board-select" className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
                 Board:
               </label>
               <select
                 id="board-select"
                 value={board}
                 onChange={(e) => setBoard(e.target.value)}
-                className="rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3 py-1.5 text-xs font-semibold text-[#1A1A1A] dark:text-white"
+                className="min-h-[48px] rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3 py-2 text-xs font-semibold text-[#1A1A1A] dark:text-white"
               >
                 <option value="Maharashtra State Board">Maharashtra State Board (Active)</option>
                 <option value="CBSE" disabled>CBSE (Architecture Ready)</option>
@@ -336,18 +390,20 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
                   onClick={() => {
                     setSelectedClass(cls);
                     setSelectedSubject('all');
-                    setSearchParams({ class: String(cls) });
+                    const nextParams: Record<string, string> = { class: String(cls) };
+                    if (venueIdParam) nextParams.venue = venueIdParam;
+                    setSearchParams(nextParams);
                   }}
-                  className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  className={`min-h-[64px] p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
                     active
-                      ? 'border-[#E8771F] bg-[#FFEBD6]/60 dark:bg-[#E8771F]/20 shadow-sm'
-                      : 'border-neutral-200 dark:border-neutral-700 hover:border-[#E8771F]/60'
+                      ? 'border-[#B84B06] bg-[#FFEBD6]/80 dark:bg-[#E8771F]/20 shadow-sm'
+                      : 'border-neutral-200 dark:border-neutral-700 hover:border-[#B84B06]'
                   }`}
                 >
                   <div className="font-display font-bold text-base text-[#1A1A1A] dark:text-white">
                     Class {cls}
                   </div>
-                  <div className="font-mono text-xs font-semibold text-[#E8771F] mt-0.5 tabular-nums">
+                  <div className="font-mono text-xs font-bold text-[#B84B06] dark:text-[#FB923C] mt-0.5 tabular-nums">
                     {info?.totalQuestions ?? 100} Qs
                   </div>
                 </button>
@@ -359,21 +415,21 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
 
       {/* Main Configurator */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6 space-y-6">
+        <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-5 sm:p-6 space-y-6">
           {/* Subject / Topic Filter */}
           <div>
             <h2 className="font-display text-lg font-bold text-[#1A1A1A] dark:text-white flex items-center gap-2 mb-3">
-              <Layers className="w-5 h-5 text-[#E8771F]" />
-              {resolvedId === 'education' ? `2. Subject Focus (Class ${selectedClass})` : '1. Topic Filter'}
+              <Layers className="w-5 h-5 text-[#B84B06] dark:text-[#FB923C]" />
+              {resolvedId === 'education' ? `${t('cat.topicFilter')} (Class ${selectedClass})` : t('cat.topicFilter')}
             </h2>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedSubject('all')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                className={`min-h-[48px] px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                   selectedSubject === 'all'
-                    ? 'bg-[#E8771F] border-[#E8771F] text-white'
-                    : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:border-[#E8771F]'
+                    ? 'bg-[#B84B06] border-[#B84B06] text-white'
+                    : 'border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-neutral-200 hover:border-[#B84B06]'
                 }`}
               >
                 All Topics ({resolvedId === 'education' ? (classMeta?.totalQuestions ?? 100) : categoryMeta.questionCount})
@@ -383,10 +439,10 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
                   key={subj}
                   type="button"
                   onClick={() => setSelectedSubject(subj)}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                  className={`min-h-[48px] px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                     selectedSubject === subj
-                      ? 'bg-[#E8771F] border-[#E8771F] text-white'
-                      : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:border-[#E8771F]'
+                      ? 'bg-[#B84B06] border-[#B84B06] text-white'
+                      : 'border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-neutral-200 hover:border-[#B84B06]'
                   }`}
                 >
                   {subj} ({count})
@@ -398,8 +454,8 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
           {/* Difficulty Filter */}
           <div>
             <h2 className="font-display text-lg font-bold text-[#1A1A1A] dark:text-white flex items-center gap-2 mb-3">
-              <Gauge className="w-5 h-5 text-[#E8771F]" />
-              Difficulty Level
+              <Gauge className="w-5 h-5 text-[#B84B06] dark:text-[#FB923C]" />
+              {t('cat.difficulty')}
             </h2>
             <div className="flex flex-wrap gap-2">
               {(['all', 'Easy', 'Medium', 'Hard'] as DifficultyFilter[]).map((lvl) => (
@@ -407,13 +463,13 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
                   key={lvl}
                   type="button"
                   onClick={() => setDifficulty(lvl)}
-                  className={`px-4 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                  className={`min-h-[48px] px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                     difficulty === lvl
-                      ? 'bg-[#1A1A1A] dark:bg-[#E8771F] border-[#1A1A1A] dark:border-[#E8771F] text-white'
-                      : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:border-[#E8771F]'
+                      ? 'bg-[#1A1A1A] dark:bg-[#B84B06] border-[#1A1A1A] dark:border-[#B84B06] text-white'
+                      : 'border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-neutral-200 hover:border-[#B84B06]'
                   }`}
                 >
-                  {lvl === 'all' ? 'Mixed Difficulty' : lvl}
+                  {lvl === 'all' ? t('cat.mixedDifficulty') : lvl}
                 </button>
               ))}
             </div>
@@ -422,8 +478,8 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
           {/* Game Mode */}
           <div>
             <h2 className="font-display text-lg font-bold text-[#1A1A1A] dark:text-white flex items-center gap-2 mb-3">
-              <Clock className="w-5 h-5 text-[#E8771F]" />
-              Choose Game Mode
+              <Clock className="w-5 h-5 text-[#B84B06] dark:text-[#FB923C]" />
+              {t('cat.chooseMode')}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {modeCards.map((m) => {
@@ -434,16 +490,16 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
                     type="button"
                     disabled={disabledVisual}
                     onClick={() => setMode(m.id)}
-                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-40 ${
+                    className={`min-h-[76px] p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer disabled:opacity-40 ${
                       mode === m.id
-                        ? 'border-[#E8771F] bg-[#FFEBD6]/50 dark:bg-[#E8771F]/20'
-                        : 'border-neutral-200 dark:border-neutral-700 hover:border-[#E8771F]/60'
+                        ? 'border-[#B84B06] bg-[#FFEBD6]/60 dark:bg-[#E8771F]/20'
+                        : 'border-neutral-200 dark:border-neutral-700 hover:border-[#B84B06]'
                     }`}
                   >
                     <div className="font-display font-bold text-sm text-[#1A1A1A] dark:text-white">
                       {m.title}
                     </div>
-                    <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1">
+                    <p className="text-xs text-neutral-600 dark:text-neutral-300 mt-1">
                       {disabledVisual ? 'No visual cards in this arena' : m.desc}
                     </p>
                   </button>
@@ -454,19 +510,19 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
 
           {/* Family & Group Roster Setup */}
           {mode === 'family-challenge' && (
-            <div className="p-4 rounded-xl bg-[#FFEBD6]/40 dark:bg-[#E8771F]/10 border border-[#E8771F]/30 space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-[#FFEBD6]/50 dark:bg-[#E8771F]/10 border border-[#E8771F]/35 space-y-3">
+              <div className="flex items-center justify-between gap-2">
                 <div className="font-display font-bold text-sm text-[#1A1A1A] dark:text-white flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#E8771F]" />
+                  <Users className="w-4 h-4 text-[#B84B06] dark:text-[#FB923C]" />
                   Family / Team Roster (2–6 Players)
                 </div>
                 {familyPlayers.length < 6 && (
                   <button
                     type="button"
                     onClick={() => setFamilyPlayers((prev) => [...prev, `Player ${prev.length + 1}`])}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#E8771F] cursor-pointer"
+                    className="min-h-[48px] px-3 inline-flex items-center gap-1 text-xs font-bold text-[#B84B06] dark:text-[#FDBA74] cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Add Player
+                    <Plus className="w-4 h-4" /> Add Player
                   </button>
                 )}
               </div>
@@ -479,16 +535,17 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
                       value={p}
                       onChange={(e) => updateFamilyPlayer(idx, e.target.value)}
                       placeholder={`Player ${idx + 1} Name`}
-                      className="flex-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3 py-2 text-xs font-semibold text-[#1A1A1A] dark:text-white"
+                      aria-label={`Player ${idx + 1} Name`}
+                      className="flex-1 min-h-[48px] rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3 py-2 text-sm font-semibold text-[#1A1A1A] dark:text-white"
                     />
                     {familyPlayers.length > 2 && (
                       <button
                         type="button"
                         onClick={() => setFamilyPlayers((prev) => prev.filter((_, i) => i !== idx))}
-                        className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg cursor-pointer"
-                        aria-label="Remove player"
+                        className="w-12 h-12 flex items-center justify-center text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl cursor-pointer shrink-0"
+                        aria-label={`Remove Player ${idx + 1}`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     )}
                   </div>
@@ -500,9 +557,9 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
           {/* Question Count */}
           <div>
             <h2 className="font-display text-lg font-bold text-[#1A1A1A] dark:text-white mb-3">
-              Number of Questions
+              {t('cat.questionCount')}
             </h2>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-2.5">
               {countChoices.map((cnt) => {
                 const effective = Math.min(cnt, maxAvailableForFilter);
                 const selected =
@@ -515,13 +572,13 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
                     type="button"
                     disabled={mode === 'full' || mode === 'daily-challenge'}
                     onClick={() => setQuestionCount(cnt)}
-                    className={`px-5 py-2.5 rounded-xl font-mono text-sm font-bold border transition-colors cursor-pointer tabular-nums ${
+                    className={`min-h-[48px] px-5 py-2.5 rounded-xl font-mono text-sm font-bold border transition-colors cursor-pointer tabular-nums ${
                       selected
-                        ? 'bg-[#1A1A1A] dark:bg-[#E8771F] border-[#1A1A1A] dark:border-[#E8771F] text-white'
-                        : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:border-[#E8771F]'
+                        ? 'bg-[#1A1A1A] dark:bg-[#B84B06] border-[#1A1A1A] dark:border-[#B84B06] text-white'
+                        : 'border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-neutral-200 hover:border-[#B84B06]'
                     } disabled:opacity-60`}
                   >
-                    {effective} Questions
+                    {effective} Qs
                   </button>
                 );
               })}
@@ -530,45 +587,45 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
         </div>
 
         {/* Launch Summary Card */}
-        <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6 flex flex-col justify-between space-y-5">
+        <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-5 sm:p-6 flex flex-col justify-between space-y-5">
           <div>
             <h3 className="font-display text-xl font-bold text-[#1A1A1A] dark:text-white">
-              Ready to Launch
+              {t('cat.readyTitle')}
             </h3>
             <dl className="mt-4 space-y-2.5 text-sm">
               <div className="flex justify-between py-1.5 border-b border-neutral-100 dark:border-neutral-800">
-                <dt className="text-neutral-500 dark:text-neutral-400">Arena</dt>
+                <dt className="text-neutral-600 dark:text-neutral-400">Arena</dt>
                 <dd className="font-semibold text-[#1A1A1A] dark:text-white text-right">{categoryMeta.name}</dd>
               </div>
               {venueMeta && (
                 <div className="flex justify-between py-1.5 border-b border-neutral-100 dark:border-neutral-800">
-                  <dt className="text-neutral-500 dark:text-neutral-400">Venue</dt>
-                  <dd className="font-semibold text-[#E8771F] text-right">{venueMeta.name}</dd>
+                  <dt className="text-neutral-600 dark:text-neutral-400">Venue</dt>
+                  <dd className="font-semibold text-[#B84B06] dark:text-[#FB923C] text-right">{venueMeta.name}</dd>
                 </div>
               )}
               {resolvedId === 'education' && (
                 <div className="flex justify-between py-1.5 border-b border-neutral-100 dark:border-neutral-800">
-                  <dt className="text-neutral-500 dark:text-neutral-400">Class</dt>
+                  <dt className="text-neutral-600 dark:text-neutral-400">Class</dt>
                   <dd className="font-semibold text-[#1A1A1A] dark:text-white">Class {selectedClass}</dd>
                 </div>
               )}
               <div className="flex justify-between py-1.5 border-b border-neutral-100 dark:border-neutral-800">
-                <dt className="text-neutral-500 dark:text-neutral-400">Topic</dt>
+                <dt className="text-neutral-600 dark:text-neutral-400">Topic</dt>
                 <dd className="font-semibold text-[#1A1A1A] dark:text-white text-right">
                   {selectedSubject === 'all' ? 'Mixed All' : selectedSubject}
                 </dd>
               </div>
               <div className="flex justify-between py-1.5 border-b border-neutral-100 dark:border-neutral-800">
-                <dt className="text-neutral-500 dark:text-neutral-400">Difficulty</dt>
+                <dt className="text-neutral-600 dark:text-neutral-400">Difficulty</dt>
                 <dd className="font-semibold text-[#1A1A1A] dark:text-white">{difficulty === 'all' ? 'Mixed' : difficulty}</dd>
               </div>
               <div className="flex justify-between py-1.5 border-b border-neutral-100 dark:border-neutral-800">
-                <dt className="text-neutral-500 dark:text-neutral-400">Mode</dt>
+                <dt className="text-neutral-600 dark:text-neutral-400">Mode</dt>
                 <dd className="font-semibold text-[#1A1A1A] dark:text-white capitalize">{mode.replace('-', ' ')}</dd>
               </div>
               <div className="flex justify-between py-1.5">
-                <dt className="text-neutral-500 dark:text-neutral-400">Questions</dt>
-                <dd className="font-mono font-bold text-[#E8771F] tabular-nums">
+                <dt className="text-neutral-600 dark:text-neutral-400">Questions</dt>
+                <dd className="font-mono font-bold text-[#B84B06] dark:text-[#FB923C] tabular-nums">
                   {mode === 'daily-challenge'
                     ? 10
                     : mode === 'full'
@@ -579,9 +636,9 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
             </dl>
 
             {!user && (
-              <div className="mt-4 space-y-2.5 p-3.5 rounded-xl bg-[#FFEBD6]/55 dark:bg-[#E8771F]/15">
+              <div className="mt-4 space-y-2 p-3.5 rounded-xl bg-[#FFEBD6]/65 dark:bg-[#E8771F]/15">
                 <label htmlFor="guest-nick" className="block text-xs font-bold text-[#1A1A1A] dark:text-white">
-                  Guest Nickname (optional for venue rankings)
+                  {t('cat.guestNick')}
                 </label>
                 <input
                   id="guest-nick"
@@ -589,19 +646,28 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
                   maxLength={32}
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
-                  placeholder="e.g., Team Sahyadri"
-                  className="w-full rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3 py-2 text-xs text-[#1A1A1A] dark:text-white"
+                  placeholder={t('cat.guestPlaceholder')}
+                  className="w-full min-h-[48px] rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#1A1A1A] px-3 py-2 text-sm text-[#1A1A1A] dark:text-white"
                 />
-                <div className="text-[11px] text-neutral-700 dark:text-neutral-300">
-                  Or <Link to="/profile" className="font-bold text-[#E8771F] underline">sign in</Link> to save global history &amp; daily streaks.
-                </div>
               </div>
             )}
 
             {error && (
-              <div className="mt-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{error}</span>
+              <div
+                role="alert"
+                className="mt-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-800 dark:text-red-200 flex items-start justify-between gap-2"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void launchQuiz(false)}
+                  className="underline font-bold shrink-0 cursor-pointer"
+                >
+                  {t('common.retry')}
+                </button>
               </div>
             )}
           </div>
@@ -609,11 +675,11 @@ export function CategoryPage({ categoryId }: CategoryPageProps) {
           <button
             type="button"
             disabled={starting || !isPublished}
-            onClick={() => void handleStart()}
-            className="w-full py-3.5 px-5 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] disabled:opacity-50 text-white font-display font-bold text-base flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer"
+            onClick={() => void launchQuiz(false)}
+            className="w-full min-h-[54px] py-3.5 px-5 rounded-xl bg-[#B84B06] hover:bg-[#9A3D04] disabled:opacity-50 text-white font-display font-bold text-base flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer"
           >
             <Play className="w-5 h-5 fill-current" />
-            {starting ? 'Preparing Arena...' : isPublished ? 'Start Quiz Now' : 'Currently Paused'}
+            {starting ? t('cat.starting') : isPublished ? t('cat.startQuiz') : t('hub.paused')}
           </button>
         </div>
       </section>

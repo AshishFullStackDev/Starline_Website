@@ -119,6 +119,67 @@ export function startQuiz(
   });
 }
 
+const VENUE_QR_ALIAS_MAP: Record<string, { venueId: string; defaultCategory: string }> = {
+  resort1: { venueId: 'grand-machal-resort', defaultCategory: 'resort-hotel' },
+  resort: { venueId: 'grand-machal-resort', defaultCategory: 'resort-hotel' },
+  'grand-machal': { venueId: 'grand-machal-resort', defaultCategory: 'resort-hotel' },
+  'grand-machal-resort': { venueId: 'grand-machal-resort', defaultCategory: 'resort-hotel' },
+  agro1: { venueId: 'srushti-agro-farm', defaultCategory: 'agro-tourism' },
+  agro: { venueId: 'srushti-agro-farm', defaultCategory: 'agro-tourism' },
+  srushti: { venueId: 'srushti-agro-farm', defaultCategory: 'agro-tourism' },
+  'srushti-agro-farm': { venueId: 'srushti-agro-farm', defaultCategory: 'agro-tourism' },
+  park1: { venueId: 'flying-kokan-park', defaultCategory: 'adventure-park' },
+  adventure1: { venueId: 'flying-kokan-park', defaultCategory: 'adventure-park' },
+  'flying-kokan': { venueId: 'flying-kokan-park', defaultCategory: 'adventure-park' },
+  'flying-kokan-park': { venueId: 'flying-kokan-park', defaultCategory: 'adventure-park' },
+  school1: { venueId: 'maharashtra-scholars-cup', defaultCategory: 'education' },
+  school: { venueId: 'maharashtra-scholars-cup', defaultCategory: 'education' },
+  'maharashtra-scholars-cup': { venueId: 'maharashtra-scholars-cup', defaultCategory: 'education' },
+};
+
+export function resolveVenueTarget(rawVenueParam: string, venues: VenueMeta[] = []): { venueId: string; categorySlug: string; venue?: VenueMeta } {
+  const clean = rawVenueParam.trim().toLowerCase();
+  const alias = VENUE_QR_ALIAS_MAP[clean];
+  const targetId = alias ? alias.venueId : rawVenueParam.trim();
+  const matched = venues.find((v) => v.id.toLowerCase() === targetId.toLowerCase() || v.slug.toLowerCase() === targetId.toLowerCase());
+  if (matched) {
+    return {
+      venueId: matched.id,
+      categorySlug: matched.linkedCategories?.[0] || alias?.defaultCategory || 'resort-hotel',
+      venue: matched,
+    };
+  }
+  if (alias) {
+    return { venueId: alias.venueId, categorySlug: alias.defaultCategory };
+  }
+  const fallbackCategory = clean.includes('agro') || clean.includes('farm')
+    ? 'agro-tourism'
+    : clean.includes('park') || clean.includes('adv') || clean.includes('zip')
+    ? 'adventure-park'
+    : clean.includes('school') || clean.includes('edu')
+    ? 'education'
+    : 'resort-hotel';
+  return { venueId: rawVenueParam.trim(), categorySlug: fallbackCategory };
+}
+
+export function checkAnswer(params: {
+  quizSessionToken: string;
+  questionId: string;
+  optionIndex: number | null;
+}): Promise<{
+  ok: boolean;
+  questionId: string;
+  isCorrect: boolean;
+  correctAnswer: number;
+  explanation: string;
+}> {
+  return apiJson('/api/quiz/check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+}
+
 export function submitQuiz(
   params: {
     quizSessionToken: string;

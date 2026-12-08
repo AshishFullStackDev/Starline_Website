@@ -1526,6 +1526,14 @@ app.post('/api/quiz/start', (req, res) => {
   return quizService.startQuizSession(req, res);
 });
 
+app.post('/api/quiz/check', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  return quizService.checkQuizAnswer(req, res);
+});
+
 app.post('/api/quiz/submit', (req, res) => {
   const clientIp = getClientIp(req);
   if (!checkApiRateLimit(clientIp)) {

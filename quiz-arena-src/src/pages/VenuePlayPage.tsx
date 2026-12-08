@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -6,6 +6,7 @@ import {
   MapPin,
   Play,
   QrCode,
+  RefreshCw,
   Trophy
 } from 'lucide-react';
 import {
@@ -22,12 +23,14 @@ import {
 } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useSound } from '../context/SoundContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export function VenuePlayPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { user, profile, getIdToken } = useAuth();
   const { playClick } = useSound();
+  const { t } = useLanguage();
 
   const [venue, setVenue] = useState<VenueMeta | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
@@ -39,7 +42,7 @@ export function VenuePlayPage() {
   const [startingCat, setStartingCat] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadVenue = useCallback(() => {
     if (!slug) return;
     setLoading(true);
     setError(null);
@@ -61,6 +64,10 @@ export function VenuePlayPage() {
       .catch((err) => setError(err instanceof Error ? err.message : 'Venue not found'))
       .finally(() => setLoading(false));
   }, [slug]);
+
+  useEffect(() => {
+    loadVenue();
+  }, [loadVenue]);
 
   const handleQuickPlay = async (categoryId: string) => {
     if (!venue) return;
@@ -93,9 +100,9 @@ export function VenuePlayPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <div className="h-48 rounded-3xl bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
-        <div className="h-64 rounded-2xl bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
+      <div className="space-y-6" role="status" aria-live="polite">
+        <div className="h-48 rounded-3xl bg-neutral-200/70 dark:bg-neutral-800 animate-pulse" />
+        <div className="h-64 rounded-2xl bg-neutral-200/70 dark:bg-neutral-800 animate-pulse" />
       </div>
     );
   }
@@ -104,9 +111,18 @@ export function VenuePlayPage() {
     return (
       <div className="max-w-xl mx-auto rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-8 text-center space-y-4">
         <p className="text-lg font-bold text-[#1A1A1A] dark:text-white">{error || 'Venue not found.'}</p>
-        <Link to="/venues" className="inline-flex items-center gap-2 text-sm font-semibold text-[#E8771F]">
-          <ArrowLeft className="w-4 h-4" /> All Partner Venues
-        </Link>
+        <div className="flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={loadVenue}
+            className="min-h-[48px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B84B06] text-white text-sm font-bold cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" /> {t('common.retry')}
+          </button>
+          <Link to="/venues" className="min-h-[48px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm font-bold text-[#1A1A1A] dark:text-white">
+            <ArrowLeft className="w-4 h-4" /> All Partner Venues
+          </Link>
+        </div>
       </div>
     );
   }
@@ -116,45 +132,47 @@ export function VenuePlayPage() {
   return (
     <div className="max-w-6xl mx-auto space-y-8">
       <div>
-        <Link to="/venues" className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-600 dark:text-neutral-400 hover:text-[#E8771F] mb-4">
+        <Link to="/venues" className="inline-flex items-center gap-1.5 min-h-[48px] text-sm font-bold text-neutral-700 dark:text-neutral-300 hover:text-[#B84B06] dark:hover:text-[#FDBA74] mb-2">
           <ArrowLeft className="w-4 h-4" />
           All Partner Venues
         </Link>
 
         {/* Branded Venue Hero */}
-        <section className="rounded-3xl bg-[#1A1A1A] text-white p-6 sm:p-10 border border-neutral-800">
+        <section className="rounded-3xl bg-[#1A1A1A] text-white p-5 sm:p-10 border border-neutral-800">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-8 space-y-4">
               <div className="flex items-center gap-4">
                 <img
                   src={venue.logoUrl}
                   alt={venue.name}
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="w-16 h-16 rounded-2xl object-cover border-2 bg-white shrink-0"
                   style={{ borderColor: venue.accentColor }}
                 />
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-[#FFEBD6]">
-                    {venue.type.replace('-', ' ')} · Venue Play Portal
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#FDBA74]">
+                    {venue.type.replace('-', ' ')} · {t('hub.qrMode')}
                   </div>
                   <h1 className="font-display text-2xl sm:text-4xl font-extrabold mt-0.5">
                     {venue.name}
                   </h1>
-                  <div className="text-xs text-neutral-400 flex items-center gap-1.5 mt-1">
-                    <MapPin className="w-3.5 h-3.5 text-[#E8771F]" />
+                  <div className="text-xs text-neutral-300 flex items-center gap-1.5 mt-1">
+                    <MapPin className="w-3.5 h-3.5 text-[#FB923C]" />
                     {venue.location}
                   </div>
                 </div>
               </div>
 
-              <p className="text-sm sm:text-base text-neutral-300 max-w-2xl">
+              <p className="text-sm sm:text-base text-neutral-200 max-w-2xl">
                 {venue.welcomeMessage}
               </p>
 
               {!user && (
                 <div className="max-w-sm">
-                  <label htmlFor="venue-guest" className="block text-xs font-bold text-[#FFEBD6] mb-1">
-                    Your Guest Name (for Venue Leaderboard)
+                  <label htmlFor="venue-guest" className="block text-xs font-bold text-[#FDBA74] mb-1">
+                    {t('cat.guestNick')}
                   </label>
                   <input
                     id="venue-guest"
@@ -162,8 +180,8 @@ export function VenuePlayPage() {
                     maxLength={32}
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
-                    placeholder="e.g., Table 4 Family"
-                    className="w-full rounded-xl border border-neutral-700 bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-neutral-400"
+                    placeholder={t('cat.guestPlaceholder')}
+                    className="w-full min-h-[48px] rounded-xl border border-neutral-700 bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-neutral-400"
                   />
                 </div>
               )}
@@ -172,7 +190,7 @@ export function VenuePlayPage() {
             {/* Scannable QR Card */}
             {qrData && (
               <div className="lg:col-span-4 rounded-2xl bg-white text-[#1A1A1A] p-4 flex flex-col items-center text-center space-y-2.5">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#E8771F] flex items-center gap-1">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#B84B06] flex items-center gap-1">
                   <QrCode className="w-3.5 h-3.5" /> Scan to Play Here
                 </div>
                 <div
@@ -182,7 +200,7 @@ export function VenuePlayPage() {
                 <a
                   href={qrData.pngDataUrl}
                   download={`${venue.slug}-quiz-qr.png`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A1A1A] text-white text-xs font-semibold hover:bg-[#E8771F] transition-colors"
+                  className="min-h-[48px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1A1A1A] text-white text-xs font-semibold hover:bg-[#B84B06] transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download Poster QR (PNG)
@@ -194,7 +212,7 @@ export function VenuePlayPage() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-sm text-red-700 dark:text-red-300">
+        <div role="alert" className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-sm text-red-800 dark:text-red-200">
           {error}
         </div>
       )}
@@ -211,11 +229,11 @@ export function VenuePlayPage() {
               className="rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6 flex flex-col justify-between space-y-4"
             >
               <div>
-                <div className="text-xs font-bold text-[#E8771F]">{cat.tagline}</div>
+                <div className="text-xs font-bold text-[#B84B06] dark:text-[#FDBA74]">{cat.tagline}</div>
                 <h3 className="font-display text-xl font-bold text-[#1A1A1A] dark:text-white mt-1">
                   {cat.name}
                 </h3>
-                <p className="text-xs text-neutral-600 dark:text-neutral-300 mt-2">
+                <p className="text-xs text-neutral-700 dark:text-neutral-300 mt-2">
                   {cat.description}
                 </p>
               </div>
@@ -225,14 +243,14 @@ export function VenuePlayPage() {
                   type="button"
                   disabled={startingCat === cat.id}
                   onClick={() => void handleQuickPlay(cat.id)}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 min-h-[48px] py-2.5 px-4 rounded-xl bg-[#B84B06] hover:bg-[#9A3D04] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  {startingCat === cat.id ? 'Starting...' : 'Quick 10Q Game'}
+                  <Play className="w-4 h-4 fill-current" />
+                  {startingCat === cat.id ? t('cat.starting') : 'Quick 10Q Game'}
                 </button>
                 <Link
                   to={`/${cat.slug}?venue=${venue.id}`}
-                  className="py-2.5 px-3 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:border-[#E8771F]"
+                  className="min-h-[48px] inline-flex items-center px-3.5 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-bold text-neutral-800 dark:text-neutral-200 hover:border-[#B84B06]"
                 >
                   Customize
                 </Link>
@@ -247,16 +265,16 @@ export function VenuePlayPage() {
         <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-bold text-[#1A1A1A] dark:text-white flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-[#E8771F]" />
+              <Trophy className="w-5 h-5 text-[#B84B06] dark:text-[#FB923C]" />
               Venue Leaderboard
             </h2>
-            <Link to="/leaderboard" className="text-xs font-semibold text-[#E8771F] hover:underline">
-              Global Rankings →
+            <Link to="/leaderboard" className="min-h-[44px] inline-flex items-center text-xs font-bold text-[#B84B06] dark:text-[#FB923C] hover:underline">
+              {t('hub.fullLeaderboard')} →
             </Link>
           </div>
 
           {leaderboard.length === 0 ? (
-            <p className="text-sm text-neutral-500 py-6 text-center">
+            <p className="text-sm text-neutral-600 dark:text-neutral-300 py-6 text-center">
               No venue scores recorded yet. Complete a quick game above to take #1 at {venue.name}!
             </p>
           ) : (
@@ -264,10 +282,10 @@ export function VenuePlayPage() {
               {leaderboard.map((row) => (
                 <div key={row.uid} className="py-3 flex items-center justify-between text-sm">
                   <div className="flex items-center gap-3">
-                    <span className="font-mono font-bold text-[#E8771F] tabular-nums">#{row.rank}</span>
+                    <span className="font-mono font-bold text-[#B84B06] dark:text-[#FB923C] tabular-nums">#{row.rank}</span>
                     <span className="font-semibold text-[#1A1A1A] dark:text-white">{row.displayName}</span>
                   </div>
-                  <div className="font-mono font-bold text-[#E8771F] tabular-nums">{row.totalPoints} pts</div>
+                  <div className="font-mono font-bold text-[#B84B06] dark:text-[#FB923C] tabular-nums">{row.totalPoints} pts</div>
                 </div>
               ))}
             </div>
@@ -279,20 +297,20 @@ export function VenuePlayPage() {
             Venue Tournaments
           </h2>
           {tournaments.length === 0 ? (
-            <p className="text-sm text-neutral-500">No active tournaments at this location yet.</p>
+            <p className="text-sm text-neutral-600 dark:text-neutral-300">No active tournaments at this location yet.</p>
           ) : (
             <div className="space-y-3">
-              {tournaments.map((t) => (
+              {tournaments.map((tour) => (
                 <Link
-                  key={t.id}
+                  key={tour.id}
                   to="/tournaments"
-                  className="block p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-[#E8771F]"
+                  className="block p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-[#B84B06]"
                 >
-                  <div className="text-xs font-bold uppercase text-[#E8771F]">{t.status}</div>
+                  <div className="text-xs font-bold uppercase text-[#B84B06] dark:text-[#FB923C]">{tour.status}</div>
                   <div className="font-display font-bold text-base text-[#1A1A1A] dark:text-white mt-0.5">
-                    {t.title}
+                    {tour.title}
                   </div>
-                  <div className="text-xs text-neutral-500 mt-1">{t.questionCount} Qs · {t.secondsPerQuestion}s/Q</div>
+                  <div className="text-xs text-neutral-600 dark:text-neutral-400 mt-1">{tour.questionCount} Qs · {tour.secondsPerQuestion}s/Q</div>
                 </Link>
               ))}
             </div>

@@ -686,7 +686,21 @@ async function startQuizSession(req, res) {
     }
 
     let rawCategory = body.category || 'education';
-    let venueId = sanitizeText(body.venueId || '', 64);
+    const VENUE_ALIASES = {
+      resort1: 'grand-machal-resort',
+      resort: 'grand-machal-resort',
+      'grand-machal': 'grand-machal-resort',
+      agro1: 'srushti-agro-farm',
+      agro: 'srushti-agro-farm',
+      srushti: 'srushti-agro-farm',
+      park1: 'flying-kokan-park',
+      adventure1: 'flying-kokan-park',
+      'flying-kokan': 'flying-kokan-park',
+      school1: 'maharashtra-scholars-cup',
+      school: 'maharashtra-scholars-cup'
+    };
+    const rawVenueId = sanitizeText(body.venueId || '', 64);
+    let venueId = VENUE_ALIASES[rawVenueId.toLowerCase()] || rawVenueId;
     let tournamentId = sanitizeText(body.tournamentId || '', 64);
     let mode = sanitizeText(body.mode || 'timed', 32).toLowerCase();
     let targetCount = Number(body.count) || 10;
@@ -710,8 +724,16 @@ async function startQuizSession(req, res) {
 
     let venueObj = null;
     if (venueId) {
-      venueObj = store.venues[venueId];
-      if (!venueObj || venueObj.published === false) {
+      const candidate = Object.values(store.venues || {}).find(
+        (v) => v.id.toLowerCase() === venueId.toLowerCase() || v.slug.toLowerCase() === venueId.toLowerCase()
+      );
+      if (candidate && candidate.published !== false) {
+        venueObj = candidate;
+        venueId = candidate.id;
+      } else if (!candidate) {
+        // Gracefully ignore unknown ad-hoc QR tags instead of blocking gameplay
+        venueId = '';
+      } else {
         return res.status(404).json({ ok: false, error: 'Venue not found or currently inactive.' });
       }
     }
@@ -908,6 +930,39 @@ function updateLeaderboardBucket(bucket, keyId, uid, displayName, selectedClass,
     quizzesCompleted: (prev.quizzesCompleted || 0) + totalCompletedDelta,
     updatedAt: nowIso
   };
+}
+
+async function checkQuizAnswer(req, res) {
+  try {
+    const { quizSessionToken, questionId, optionIndex } = req.body || {};
+    const session = verifySessionToken(quizSessionToken);
+    if (!session) {
+      return res.status(400).json({ ok: false, error: 'Invalid or tampered quiz session token.' });
+    }
+    if (Date.now() > Number(session.expiresAt || 0)) {
+      return res.status(400).json({ ok: false, error: 'Quiz session has expired.' });
+    }
+    const cleanQId = sanitizeText(questionId || '', 80);
+    if (!cleanQId || !Array.isArray(session.questionIds) || !session.questionIds.includes(cleanQId)) {
+      return res.status(404).json({ ok: false, error: 'Question not part of this session.' });
+    }
+    const store = readStore();
+    const q = getAllActiveQuestions(store, true).find((item) => item.id === cleanQId);
+    if (!q) {
+      return res.status(404).json({ ok: false, error: 'Question not found.' });
+    }
+    const selected = typeof optionIndex === 'number' && optionIndex >= 0 && optionIndex <= 3 ? optionIndex : null;
+    return res.json({
+      ok: true,
+      questionId: q.id,
+      isCorrect: selected !== null && selected === q.correctAnswer,
+      correctAnswer: q.correctAnswer,
+      explanation: q.explanation || ''
+    });
+  } catch (err) {
+    console.error('[Quiz Check Error]:', err);
+    return res.status(500).json({ ok: false, error: 'Failed to verify answer.' });
+  }
 }
 
 async function submitQuizSession(req, res) {
@@ -1436,7 +1491,21 @@ function getVenuesEndpoint(req, res) {
 }
 
 function getVenueDetailEndpoint(req, res) {
-  const slug = sanitizeText(req.params.slug, 64).toLowerCase();
+  const VENUE_ALIASES = {
+    resort1: 'grand-machal-resort',
+    resort: 'grand-machal-resort',
+    'grand-machal': 'grand-machal-resort',
+    agro1: 'srushti-agro-farm',
+    agro: 'srushti-agro-farm',
+    srushti: 'srushti-agro-farm',
+    park1: 'flying-kokan-park',
+    adventure1: 'flying-kokan-park',
+    'flying-kokan': 'flying-kokan-park',
+    school1: 'maharashtra-scholars-cup',
+    school: 'maharashtra-scholars-cup'
+  };
+  const rawSlug = sanitizeText(req.params.slug, 64).toLowerCase();
+  const slug = VENUE_ALIASES[rawSlug] || rawSlug;
   const store = readStore();
   const venue = Object.values(store.venues || {}).find(
     (v) => v.slug.toLowerCase() === slug || v.id.toLowerCase() === slug
@@ -2266,6 +2335,7 @@ module.exports = {
   recordVerifiedMultiplayerMatch,
   getCatalogPayload,
   startQuizSession,
+  checkQuizAnswer,
   submitQuizSession,
   getLeaderboard,
   getProfile,

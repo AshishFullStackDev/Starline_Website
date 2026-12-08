@@ -11,11 +11,82 @@ import {
   updateProfile as updateFirebaseProfile,
   signOut
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import { auth, db, googleProvider } from '../firebase';
+import { auth, googleProvider } from '../firebase';
 import { BadgeMeta, QuizProfile, QuizResultRecord } from '../types';
 import { fetchMyProfile, updateMyProfile } from '../api/quizApi';
+import {
+  fetchUserFirestoreData,
+  saveQuizAttemptToFirestore,
+  syncUserAndProfileOnAuth
+} from '../services/firestoreQuizStore';
 import { extractFirebaseAuthCode, getFriendlyAuthError, logSafeAuthDiagnostic } from '../utils/authErrors';
+
+const DEFAULT_BADGES_CATALOG: BadgeMeta[] = [
+  { id: 'first_quiz', name: 'First Game', description: 'Completed your first verified quiz in Quiz Arena', icon: 'Sparkles' },
+  { id: 'quiz_master', name: 'Quiz Master', description: 'Maintained 85%+ accuracy across 5 or more verified games', icon: 'Crown' },
+  { id: 'brain_champion', name: 'Brain Champion', description: 'Scored 90%+ in Fun & Entertainment or General Knowledge', icon: 'Brain' },
+  { id: 'adventure_explorer', name: 'Adventure Explorer', description: 'Completed quizzes across 3 or more gaming arenas', icon: 'Compass' },
+  { id: 'knowledge_expert', name: 'Knowledge Expert', description: 'Earned 150+ cumulative Quiz Arena points', icon: 'BookOpen' },
+  { id: 'daily_streak', name: 'Daily Streak', description: 'Completed Daily Challenges on 3+ consecutive IST days', icon: 'Flame' },
+  { id: 'perfect_score', name: 'Perfectionist', description: 'Achieved 100% accuracy in a quiz of 5+ questions', icon: 'Target' },
+  { id: 'centurion', name: 'Centurion', description: 'Completed a 100-question Full Test marathon', icon: 'Award' }
+];
+
+function mergeProfiles(
+  fsProfile: QuizProfile | null,
+  apiProfile: QuizProfile | null
+): QuizProfile | null {
+  if (!fsProfile && !apiProfile) return null;
+  if (!fsProfile) return apiProfile;
+  if (!apiProfile) return fsProfile;
+
+  const fsUpdated = String(fsProfile.updatedAt || '');
+  const apiUpdated = String(apiProfile.updatedAt || '');
+  const newer = fsUpdated >= apiUpdated ? fsProfile : apiProfile;
+
+  return {
+    ...apiProfile,
+    ...fsProfile,
+    displayName: newer.displayName || fsProfile.displayName || apiProfile.displayName,
+    selectedClass: newer.selectedClass || fsProfile.selectedClass || apiProfile.selectedClass,
+    schoolName: newer.schoolName ?? fsProfile.schoolName ?? apiProfile.schoolName ?? '',
+    email: fsProfile.email || apiProfile.email,
+    totalPoints: Math.max(Number(fsProfile.totalPoints || 0), Number(apiProfile.totalPoints || 0)),
+    bestScore: Math.max(Number(fsProfile.bestScore || 0), Number(apiProfile.bestScore || 0)),
+    bestPercentage: Math.max(Number(fsProfile.bestPercentage || 0), Number(apiProfile.bestPercentage || 0)),
+    quizzesCompleted: Math.max(Number(fsProfile.quizzesCompleted || 0), Number(apiProfile.quizzesCompleted || 0)),
+    dailyStreak: Math.max(Number(fsProfile.dailyStreak || 0), Number(apiProfile.dailyStreak || 0)),
+    lastDailyDate:
+      String(fsProfile.lastDailyDate || '') >= String(apiProfile.lastDailyDate || '')
+        ? fsProfile.lastDailyDate || ''
+        : apiProfile.lastDailyDate || '',
+    lastPlayedAt:
+      String(fsProfile.lastPlayedAt || '') >= String(apiProfile.lastPlayedAt || '')
+        ? fsProfile.lastPlayedAt || ''
+        : apiProfile.lastPlayedAt || '',
+    badges: Array.from(new Set([...(fsProfile.badges || []), ...(apiProfile.badges || [])])),
+    playedCategories: Array.from(new Set([...(fsProfile.playedCategories || []), ...(apiProfile.playedCategories || [])])),
+    role: apiProfile.role || fsProfile.role || 'student',
+    managedVenues: apiProfile.managedVenues || fsProfile.managedVenues || [],
+    updatedAt: newer.updatedAt || fsProfile.updatedAt || apiProfile.updatedAt,
+  };
+}
+
+function mergeHistory(
+  fsHistory: QuizResultRecord[],
+  apiHistory: QuizResultRecord[]
+): QuizResultRecord[] {
+  const byId = new Map<string, QuizResultRecord>();
+  for (const item of apiHistory) {
+    if (item && item.id) byId.set(item.id, item);
+  }
+  for (const item of fsHistory) {
+    if (item && item.id) byId.set(item.id, item);
+  }
+  return Array.from(byId.values())
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    .slice(0, 60);
+}
 
 interface AuthContextValue {
   user: User | null;
@@ -39,94 +110,19 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   saveClassAndName: (displayName: string, selectedClass: number, schoolName?: string) => Promise<void>;
+  recordCompletedAttempt: (
+    result: QuizResultRecord,
+    opts?: { profileFromServer?: QuizProfile | null; newBadges?: string[] }
+  ) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-
-async function ensureFirestoreQuizProfileExists(fbUser: User): Promise<void> {
-  try {
-    const profileRef = doc(db, 'quiz_profiles', fbUser.uid);
-    const snap = await getDoc(profileRef);
-    if (snap.exists()) {
-      return;
-    }
-    const nowIso = new Date().toISOString();
-    const fallbackName = fbUser.email ? fbUser.email.split('@')[0] : 'Player';
-    const safeName = (fbUser.displayName || fallbackName).trim().slice(0, 80) || 'Player';
-    await setDoc(profileRef, {
-      uid: fbUser.uid,
-      displayName: safeName,
-      ...(fbUser.email ? { email: fbUser.email.slice(0, 120) } : {}),
-      selectedClass: 8,
-      schoolName: '',
-      totalPoints: 0,
-      bestScore: 0,
-      bestPercentage: 0,
-      quizzesCompleted: 0,
-      dailyStreak: 0,
-      lastDailyDate: '',
-      badges: [],
-      managedVenues: [],
-      role: 'student',
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    });
-  } catch {
-    // Non-blocking: backend quiz profile storage remains authoritative if Firestore rules or offline state block client write
-  }
-}
-
-async function syncFirestoreQuizProfile(
-  fbUser: User,
-  displayName: string,
-  selectedClass: number,
-  schoolName: string
-): Promise<void> {
-  try {
-    const profileRef = doc(db, 'quiz_profiles', fbUser.uid);
-    const snap = await getDoc(profileRef);
-    const nowIso = new Date().toISOString();
-    const safeClass = Number.isInteger(selectedClass) && selectedClass >= 5 && selectedClass <= 10 ? selectedClass : 8;
-    const safeName = displayName.trim().slice(0, 80) || 'Player';
-    const safeSchool = schoolName.trim().slice(0, 120);
-
-    if (!snap.exists()) {
-      await setDoc(profileRef, {
-        uid: fbUser.uid,
-        displayName: safeName,
-        ...(fbUser.email ? { email: fbUser.email.slice(0, 120) } : {}),
-        selectedClass: safeClass,
-        schoolName: safeSchool,
-        totalPoints: 0,
-        bestScore: 0,
-        bestPercentage: 0,
-        quizzesCompleted: 0,
-        dailyStreak: 0,
-        lastDailyDate: '',
-        badges: [],
-        managedVenues: [],
-        role: 'student',
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      });
-    } else {
-      await updateDoc(profileRef, {
-        displayName: safeName,
-        selectedClass: safeClass,
-        schoolName: safeSchool,
-        updatedAt: nowIso,
-      });
-    }
-  } catch {
-    // Non-blocking: backend quiz profile storage remains authoritative if Firestore rules or offline state block client write
-  }
-}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<QuizProfile | null>(null);
   const [history, setHistory] = useState<QuizResultRecord[]>([]);
-  const [badgesCatalog, setBadgesCatalog] = useState<BadgeMeta[]>([]);
+  const [badgesCatalog, setBadgesCatalog] = useState<BadgeMeta[]>(DEFAULT_BADGES_CATALOG);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminRole, setAdminRole] = useState<'platform' | 'venue' | 'none'>('none');
   const [managedVenues, setManagedVenues] = useState<string[]>([]);
@@ -135,6 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authNoticeError, setAuthNoticeError] = useState<string | null>(null);
   const [authNoticeErrorCode, setAuthNoticeErrorCode] = useState<string>('');
   const authFlowActiveRef = useRef(false);
+  const syncedUidSessionRef = useRef<string | null>(null);
 
   const clearAuthNoticeError = useCallback(() => {
     setAuthNoticeError(null);
@@ -147,7 +144,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshProfile = useCallback(async () => {
-    if (!auth.currentUser) {
+    const fbUser = auth.currentUser;
+    if (!fbUser) {
       setProfile(null);
       setHistory([]);
       setIsAdmin(false);
@@ -155,20 +153,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setManagedVenues([]);
       return;
     }
-    try {
-      const token = await auth.currentUser.getIdToken();
-      const data = await fetchMyProfile(token);
-      if (data.ok) {
-        setProfile(data.profile);
-        setHistory(data.history || []);
-        setBadgesCatalog(data.badgesCatalog || []);
-        setIsAdmin(Boolean(data.isAdmin));
-        setAdminRole(data.adminRole || 'none');
-        setManagedVenues(data.managedVenues || []);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Profile sync unavailable';
-      console.warn('Could not sync profile:', msg);
+
+    // Ensure user & quiz_profile documents exist in Firestore on session resume
+    let syncedFsProfile: QuizProfile | null = null;
+    if (syncedUidSessionRef.current !== fbUser.uid) {
+      syncedUidSessionRef.current = fbUser.uid;
+      syncedFsProfile = await syncUserAndProfileOnAuth(fbUser);
+    }
+
+    const [apiSettled, fsSettled] = await Promise.allSettled([
+      (async () => {
+        const token = await fbUser.getIdToken();
+        return fetchMyProfile(token);
+      })(),
+      fetchUserFirestoreData(fbUser.uid),
+    ]);
+
+    const apiData = apiSettled.status === 'fulfilled' && apiSettled.value.ok ? apiSettled.value : null;
+    if (fsSettled.status === 'rejected') {
+      throw fsSettled.reason;
+    }
+    const fsData = fsSettled.value;
+
+    const mergedProfile = mergeProfiles(fsData.profile || syncedFsProfile, apiData?.profile || null);
+    const mergedHistory = mergeHistory(fsData.history || [], apiData?.history || []);
+
+    setProfile(mergedProfile);
+    setHistory(mergedHistory);
+    if (apiData) {
+      setBadgesCatalog(apiData.badgesCatalog?.length ? apiData.badgesCatalog : DEFAULT_BADGES_CATALOG);
+      setIsAdmin(Boolean(apiData.isAdmin));
+      setAdminRole(apiData.adminRole || 'none');
+      setManagedVenues(apiData.managedVenues || []);
     }
   }, []);
 
@@ -178,7 +194,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void getRedirectResult(auth)
       .then(async (result) => {
         if (!mounted || !result?.user) return;
-        await ensureFirestoreQuizProfileExists(result.user);
+        syncedUidSessionRef.current = result.user.uid;
+        await syncUserAndProfileOnAuth(result.user);
         await refreshProfile();
       })
       .catch((err) => {
@@ -194,9 +211,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       if (fbUser) {
         if (!authFlowActiveRef.current) {
-          void refreshProfile();
+          void refreshProfile().catch((err) => {
+            console.warn('Could not sync profile:', err instanceof Error ? err.message : err);
+          });
         }
       } else {
+        syncedUidSessionRef.current = null;
         setProfile(null);
         setHistory([]);
         setIsAdmin(false);
@@ -217,7 +237,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       if (cred.user) {
-        await ensureFirestoreQuizProfileExists(cred.user);
+        syncedUidSessionRef.current = cred.user.uid;
+        await syncUserAndProfileOnAuth(cred.user);
       }
       await refreshProfile();
     } catch (err) {
@@ -266,7 +287,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authFlowActiveRef.current = true;
     setAuthPending(true);
     try {
-      await signInWithEmailAndPassword(auth, cleanEmail, password);
+      const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+      if (cred.user) {
+        syncedUidSessionRef.current = cred.user.uid;
+        await syncUserAndProfileOnAuth(cred.user);
+      }
       await refreshProfile();
     } catch (err) {
       logSafeAuthDiagnostic('login', err);
@@ -303,12 +328,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authFlowActiveRef.current = true;
     setAuthPending(true);
     try {
-      // 1. Create the Firebase Auth account first
+      // 1. Create the Firebase Auth account
       const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
       if (cred.user) {
         // 2. Update Firebase Auth display name
         await updateFirebaseProfile(cred.user, { displayName: cleanName });
-        // 3. Save profile on backend and Firestore using the newly created account token
+        syncedUidSessionRef.current = cred.user.uid;
+
+        // 3. Persist initial user + profile in Firestore database
+        await syncUserAndProfileOnAuth(cred.user, {
+          displayName: cleanName,
+          selectedClass: validClass,
+          schoolName: cleanSchool,
+          updateProfileInfo: true,
+        });
+
+        // 4. Sync profile on Express quiz backend
         const token = await cred.user.getIdToken(true);
         try {
           const res = await updateMyProfile(token, {
@@ -323,7 +358,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const msg = profileErr instanceof Error ? profileErr.message : 'Profile backend sync deferred';
           console.warn('Initial profile sync warning:', msg);
         }
-        await syncFirestoreQuizProfile(cred.user, cleanName, validClass, cleanSchool);
+
         await refreshProfile();
       }
     } catch (err) {
@@ -353,8 +388,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!auth.currentUser) return;
     const cleanName = displayName.trim();
     const cleanSchool = schoolName?.trim() || '';
-    const token = await auth.currentUser.getIdToken();
-    const res = await updateMyProfile(token, { displayName: cleanName, selectedClass, schoolName: cleanSchool });
+
+    const updatedFs = await syncUserAndProfileOnAuth(auth.currentUser, {
+      displayName: cleanName,
+      selectedClass,
+      schoolName: cleanSchool,
+      updateProfileInfo: true,
+    });
+
     if (cleanName && auth.currentUser.displayName !== cleanName) {
       try {
         await updateFirebaseProfile(auth.currentUser, { displayName: cleanName });
@@ -362,13 +403,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Non-blocking
       }
     }
-    await syncFirestoreQuizProfile(auth.currentUser, cleanName, selectedClass, cleanSchool);
-    if (res.ok && res.profile) {
-      setProfile(res.profile);
+
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const res = await updateMyProfile(token, { displayName: cleanName, selectedClass, schoolName: cleanSchool });
+      if (res.ok && res.profile) {
+        setProfile(mergeProfiles(updatedFs, res.profile));
+        return;
+      }
+    } catch (err) {
+      console.warn('Backend profile update note:', err instanceof Error ? err.message : err);
+    }
+
+    if (updatedFs) {
+      setProfile(updatedFs);
     }
   };
 
+  const recordCompletedAttempt = useCallback(
+    async (
+      result: QuizResultRecord,
+      opts?: { profileFromServer?: QuizProfile | null; newBadges?: string[] }
+    ) => {
+      const fbUser = auth.currentUser;
+      if (!fbUser) return;
+      await saveQuizAttemptToFirestore(fbUser, result, opts);
+      await refreshProfile();
+    },
+    [refreshProfile]
+  );
+
   const logout = async () => {
+    syncedUidSessionRef.current = null;
     await signOut(auth);
     setProfile(null);
     setHistory([]);
@@ -401,6 +467,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         refreshProfile,
         saveClassAndName,
+        recordCompletedAttempt,
       }}
     >
       {children}

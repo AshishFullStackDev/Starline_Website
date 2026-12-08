@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy, Medal, RefreshCw, ShieldCheck } from 'lucide-react';
 import { fetchCatalog, fetchLeaderboard } from '../api/quizApi';
+import { fetchFirestoreLeaderboard } from '../services/firestoreQuizStore';
 import {
   LeaderboardEntry,
   LeaderboardPeriod,
@@ -42,16 +43,44 @@ export function LeaderboardPage() {
   const loadData = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchLeaderboard({
-      period,
-      category: categoryFilter,
-      venueId: venueFilter,
-      school: schoolFilter,
-      classLevel: classFilter
-    })
-      .then((res) => {
-        setEntries(res.entries || []);
-        if (Array.isArray(res.schools)) setSchools(res.schools);
+    Promise.all([
+      fetchLeaderboard({
+        period,
+        category: categoryFilter,
+        venueId: venueFilter,
+        school: schoolFilter,
+        classLevel: classFilter
+      }),
+      period === 'all-time'
+        ? fetchFirestoreLeaderboard(100).catch(() => [] as LeaderboardEntry[])
+        : Promise.resolve([] as LeaderboardEntry[])
+    ])
+      .then(([res, fsRows]) => {
+        const merged = new Map<string, LeaderboardEntry>();
+        for (const row of res.entries || []) {
+          merged.set(row.uid, row);
+        }
+        for (const row of fsRows) {
+          if (categoryFilter !== 'all' && row.category !== categoryFilter) continue;
+          if (venueFilter !== 'all' && row.venueId !== venueFilter) continue;
+          if (classFilter !== 'all' && String(row.selectedClass) !== classFilter) continue;
+          if (schoolFilter !== 'all' && String(row.schoolName || '').toLowerCase() !== schoolFilter.toLowerCase()) continue;
+          const prev = merged.get(row.uid);
+          if (!prev || row.totalPoints > prev.totalPoints) {
+            merged.set(row.uid, row);
+          }
+        }
+        const combined = Array.from(merged.values())
+          .sort((a, b) => (b.points - a.points) || (b.bestScore - a.bestScore))
+          .slice(0, 100)
+          .map((row, idx) => ({ ...row, rank: idx + 1 }));
+        setEntries(combined);
+
+        const allSchools = new Set<string>(Array.isArray(res.schools) ? res.schools : []);
+        for (const row of fsRows) {
+          if (row.schoolName) allSchools.add(row.schoolName);
+        }
+        setSchools(Array.from(allSchools).sort());
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load leaderboard'))
       .finally(() => setLoading(false));

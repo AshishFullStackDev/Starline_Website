@@ -555,6 +555,8 @@ export function QuizVisualCard({
             <img
               src={resolveBackendAssetUrl(imageUrl)}
               alt="Visual identification challenge"
+              loading="lazy"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
               className="w-full max-h-64 object-cover mx-auto"

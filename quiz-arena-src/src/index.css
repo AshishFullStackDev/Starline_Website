@@ -4,6 +4,7 @@
 
 @theme {
   --color-starline-orange: #E8771F;
+  --color-starline-orange-aa: #C2510A;
   --color-starline-flame: #FF4500;
   --color-starline-charcoal: #1A1A1A;
   --color-starline-cream: #FFEBD6;
@@ -16,6 +17,12 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -24,5 +31,31 @@
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  :is(a, button, input, select, textarea):focus-visible {
+    outline: 3px solid #E8771F;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes timerPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+.animate-timer-urgent {
+  animation: timerPulse 0.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

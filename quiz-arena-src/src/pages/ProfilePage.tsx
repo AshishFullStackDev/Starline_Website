@@ -209,16 +209,23 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
     return (
       <div className="max-w-lg mx-auto rounded-3xl bg-white dark:bg-[#222222] border border-neutral-200 dark:border-neutral-800 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-[#FFEBD6] text-[#E8771F] flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-[#FFEBD6] text-[#B84B06] flex items-center justify-center mx-auto">
             {authTab === 'reset' ? <KeyRound className="w-6 h-6" /> : <User className="w-6 h-6" />}
           </div>
+          <div className="text-xs font-bold uppercase tracking-wider text-[#B84B06] dark:text-[#FDBA74]">
+            Starline Adventures · Quiz Arena
+          </div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1A1A1A] dark:text-white">
-            {authTab === 'reset' ? 'Reset Your Password' : 'Player & Student Account'}
+            {authTab === 'reset'
+              ? 'Reset Your Password'
+              : authTab === 'register'
+              ? 'Create Player Account'
+              : 'Sign In to Play Quiz Arena'}
           </h1>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
+          <p className="text-sm text-neutral-600 dark:text-neutral-300">
             {authTab === 'reset'
               ? 'Enter your registered email address and Firebase will send you a secure password reset link.'
-              : 'Save quiz history, track Daily IST Streaks, unlock all 8 badges, and represent your school on the live Leaderboard.'}
+              : 'Sign in or sign up to unlock all 6 Quiz Arenas, Multiplayer Battles & Tournaments. Your scores, attempts, and progress are automatically saved.'}
           </p>
         </div>
 
@@ -226,7 +233,7 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
           type="button"
           disabled={busy}
           onClick={handleGoogle}
-          className="w-full py-3 px-4 rounded-xl border border-neutral-300 dark:border-neutral-700 hover:border-[#E8771F] bg-white dark:bg-[#1A1A1A] text-[#1A1A1A] dark:text-white font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
+          className="w-full min-h-[48px] py-3 px-4 rounded-xl border border-neutral-300 dark:border-neutral-700 hover:border-[#B84B06] bg-white dark:bg-[#1A1A1A] text-[#1A1A1A] dark:text-white font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
         >
           <span className="w-5 h-5 rounded-full bg-[#E8771F] text-white text-xs font-bold flex items-center justify-center">G</span>
           Continue with Google
@@ -234,7 +241,7 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
 
         <div className="relative flex items-center py-1">
           <div className="flex-grow border-t border-neutral-200 dark:border-neutral-700" />
-          <span className="px-3 text-xs font-semibold text-neutral-400 uppercase">or Email</span>
+          <span className="px-3 text-xs font-semibold text-neutral-500 uppercase">or Email</span>
           <div className="flex-grow border-t border-neutral-200 dark:border-neutral-700" />
         </div>
 
@@ -242,10 +249,10 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
           <button
             type="button"
             onClick={() => switchAuthTab('login')}
-            className={`py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+            className={`min-h-[48px] py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
               authTab === 'login' || authTab === 'reset'
-                ? 'bg-white dark:bg-[#222222] text-[#E8771F] shadow-sm'
-                : 'text-neutral-600 dark:text-neutral-400'
+                ? 'bg-white dark:bg-[#222222] text-[#B84B06] dark:text-[#FB923C] shadow-sm'
+                : 'text-neutral-700 dark:text-neutral-300'
             }`}
           >
             Login
@@ -253,11 +260,11 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
           <button
             type="button"
             onClick={() => switchAuthTab('register')}
-            className={`py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-              authTab === 'register' ? 'bg-white dark:bg-[#222222] text-[#E8771F] shadow-sm' : 'text-neutral-600 dark:text-neutral-400'
+            className={`min-h-[48px] py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              authTab === 'register' ? 'bg-white dark:bg-[#222222] text-[#B84B06] dark:text-[#FB923C] shadow-sm' : 'text-neutral-700 dark:text-neutral-300'
             }`}
           >
-            Quick Register
+            Sign Up
           </button>
         </div>
 
@@ -298,7 +305,7 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-3 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] text-white font-display font-bold text-sm transition-colors cursor-pointer"
+              className="w-full min-h-[48px] py-3 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] text-white font-display font-bold text-sm transition-colors cursor-pointer"
             >
               {busy ? 'Sending Reset Link...' : 'Send Password Reset Email'}
             </button>
@@ -473,7 +480,7 @@ export function ProfilePage({ initialTab = 'login' }: { initialTab?: 'login' | '
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-3 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] text-white font-display font-bold text-sm transition-colors cursor-pointer"
+              className="w-full min-h-[48px] py-3 rounded-xl bg-[#E8771F] hover:bg-[#FF4500] text-white font-display font-bold text-sm transition-colors cursor-pointer"
             >
               {busy ? 'Please wait...' : authTab === 'login' ? 'Sign In' : 'Create Player Account'}
             </button>
