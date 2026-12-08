@@ -435,15 +435,15 @@ export async function saveQuizAttemptToFirestore(
     schoolName: clampText(existingProfile.schoolName, 120),
     category: safeCategory,
     ...(rawResult.venueId ? { venueId: clampText(rawResult.venueId, 64) } : {}),
-    totalPoints: prevLb ? Math.min(1000000, Number(prevLb.totalPoints || 0) + safeScore) : nextTotalPoints,
+    totalPoints: prevLb ? Math.min(1000000, Number(prevLb.totalPoints || 0) + safeScore) : Math.min(200, safeScore),
     dailyPoints: Math.min(100000, nextDailyPoints),
     dailyKey: keys.dailyKey,
     weeklyPoints: Math.min(1000000, nextWeeklyPoints),
     weeklyKey: keys.weeklyKey,
     monthlyPoints: Math.min(1000000, nextMonthlyPoints),
     monthlyKey: keys.monthlyKey,
-    bestScore: prevLb ? Math.max(Number(prevLb.bestScore || 0), safeScore) : nextBestScore,
-    quizzesCompleted: prevLb ? Math.min(100000, Number(prevLb.quizzesCompleted || 0) + 1) : nextCompleted,
+    bestScore: prevLb ? Math.max(Number(prevLb.bestScore || 0), safeScore) : safeScore,
+    quizzesCompleted: prevLb ? Math.min(100000, Number(prevLb.quizzesCompleted || 0) + 1) : 1,
     updatedAt: nowIso,
   };
 

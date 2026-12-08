@@ -15,7 +15,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { checkAnswer, submitQuiz } from '../api/quizApi';
-import { FamilyPlayerResult, StartQuizResponse } from '../types';
+import { FamilyPlayerResult, StartQuizResponse, SubmitQuizResponse } from '../types';
 import { QuizVisualCard } from '../components/QuizVisuals';
 import { useAuth } from '../context/AuthContext';
 import { useSound } from '../context/SoundContext';
@@ -31,7 +31,7 @@ interface InstantFeedback {
 export function QuizPlayPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, getIdToken, recordCompletedAttempt, refreshProfile } = useAuth();
+  const { user, getIdToken, recordCompletedAttempt } = useAuth();
   const { muted, toggleMute, playClick, playCorrect, playWrong, playVictory } = useSound();
   const { t } = useLanguage();
 
@@ -68,6 +68,7 @@ export function QuizPlayPage() {
   const familyAnswersRef = useRef<Record<number, Record<string, number>>>({});
   const elapsedRef = useRef<number>(0);
   const hasSubmittedRef = useRef(false);
+  const submittedSubmissionRef = useRef<(SubmitQuizResponse & { familyScores?: FamilyPlayerResult[] }) | null>(null);
   const advanceTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -89,11 +90,26 @@ export function QuizPlayPage() {
   }, [session]);
 
   const finishQuiz = useCallback(async () => {
-    if (!session || hasSubmittedRef.current) return;
+    if (!session) return;
     if (advanceTimeoutRef.current) {
       window.clearTimeout(advanceTimeoutRef.current);
       advanceTimeoutRef.current = null;
     }
+
+    // If grading already completed for this session, go directly to Results
+    if (submittedSubmissionRef.current) {
+      navigate('/result', {
+        replace: true,
+        state: {
+          submission: submittedSubmissionRef.current,
+          categoryName: session.categoryName,
+          classLevel: session.classLevel
+        }
+      });
+      return;
+    }
+
+    if (hasSubmittedRef.current) return;
     hasSubmittedRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
@@ -124,7 +140,7 @@ export function QuizPlayPage() {
       );
 
       let enrichedFamilyScores: FamilyPlayerResult[] | undefined;
-      if (isFamilyMode && resultRes.review) {
+      if (isFamilyMode && Array.isArray(resultRes.review)) {
         const scoreAccumulator = familyList.map((name) => ({ name, score: 0, correct: 0, answered: 0 }));
         session.questions.forEach((q, qIdx) => {
           const pIdx = qIdx % familyList.length;
@@ -140,6 +156,12 @@ export function QuizPlayPage() {
         enrichedFamilyScores = scoreAccumulator.sort((a, b) => b.score - a.score);
       }
 
+      const submissionBundle: SubmitQuizResponse & { familyScores?: FamilyPlayerResult[] } = {
+        ...resultRes,
+        familyScores: enrichedFamilyScores
+      };
+      submittedSubmissionRef.current = submissionBundle;
+
       playVictory();
 
       try {
@@ -147,8 +169,7 @@ export function QuizPlayPage() {
         sessionStorage.setItem(
           'starline_last_result',
           JSON.stringify({
-            ...resultRes,
-            familyScores: enrichedFamilyScores,
+            ...submissionBundle,
             categoryName: session.categoryName,
             classLevel: session.classLevel
           })
@@ -156,29 +177,54 @@ export function QuizPlayPage() {
       } catch {}
 
       if (user) {
-        await recordCompletedAttempt(resultRes.result, {
-          profileFromServer: resultRes.profile,
-          newBadges: resultRes.newlyUnlockedBadges,
-        });
+        try {
+          await recordCompletedAttempt(resultRes.result, {
+            profileFromServer: resultRes.profile,
+            newBadges: resultRes.newlyUnlockedBadges,
+          });
+        } catch (syncErr) {
+          console.warn(
+            'Result graded, but Firestore background sync had a warning:',
+            syncErr instanceof Error ? syncErr.message : syncErr
+          );
+        }
       }
 
       navigate('/result', {
         replace: true,
         state: {
-          submission: {
-            ...resultRes,
-            familyScores: enrichedFamilyScores
-          },
+          submission: submissionBundle,
           categoryName: session.categoryName,
           classLevel: session.classLevel
         }
       });
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to submit quiz.';
+      // Recover cleanly if this session was already graded and stored locally
+      if (/already been submitted/i.test(msg)) {
+        try {
+          const rawSaved = sessionStorage.getItem('starline_last_result');
+          if (rawSaved) {
+            const parsed = JSON.parse(rawSaved);
+            if (parsed?.result) {
+              navigate('/result', {
+                replace: true,
+                state: {
+                  submission: parsed,
+                  categoryName: parsed.categoryName || session.categoryName,
+                  classLevel: parsed.classLevel ?? session.classLevel
+                }
+              });
+              return;
+            }
+          }
+        } catch {}
+      }
       hasSubmittedRef.current = false;
       setSubmitting(false);
-      setSubmitError(err instanceof Error ? err.message : 'Failed to submit quiz.');
+      setSubmitError(msg);
     }
-  }, [session, user, getIdToken, recordCompletedAttempt, refreshProfile, navigate, isFamilyMode, familyList, playVictory]);
+  }, [session, user, getIdToken, recordCompletedAttempt, navigate, isFamilyMode, familyList, playVictory]);
 
   const advanceQuestion = useCallback(() => {
     if (!session) return;

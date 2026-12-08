@@ -88,7 +88,8 @@ export function ResultPage() {
   });
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
 
-  const filteredReview = (review || []).filter((item) => {
+  const safeReview = Array.isArray(review) ? review : [];
+  const filteredReview = safeReview.filter((item) => {
     if (filter === 'correct') return item.isCorrect;
     if (filter === 'incorrect') return item.selectedAnswer !== null && !item.isCorrect;
     if (filter === 'unanswered') return item.selectedAnswer === null;
@@ -114,7 +115,7 @@ export function ResultPage() {
               {arenaLabel}
               {result.classLevel ? ` · Class ${result.classLevel}` : ''}
               {' · '}
-              <span className="capitalize">{result.mode.replace('-', ' ')}</span>
+              <span className="capitalize">{(result.mode || 'timed').replace('-', ' ')}</span>
             </div>
 
             {/* 1-5 Star Rating Visual */}
@@ -341,7 +342,7 @@ export function ResultPage() {
           <div className="flex flex-wrap gap-2">
             {(
               [
-                ['all', `All (${review.length})`],
+                ['all', `All (${safeReview.length})`],
                 ['correct', `${t('result.correct')} (${result.correct})`],
                 ['incorrect', `${t('result.wrong')} (${result.incorrect})`],
                 ['unanswered', `${t('result.skipped')} (${result.unanswered})`],
@@ -403,7 +404,7 @@ export function ResultPage() {
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
-                {item.options.map((opt, optIdx) => {
+                {(Array.isArray(item.options) ? item.options : []).map((opt, optIdx) => {
                   const isRight = optIdx === item.correctAnswer;
                   const isChosen = optIdx === item.selectedAnswer;
                   let cls = 'border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/40 text-neutral-800 dark:text-neutral-200';
