@@ -291,16 +291,33 @@
         "createdAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "filename", "url", "createdAt"]
+    },
+    "SecurityEvent": {
+      "title": "SecurityEvent",
+      "description": "Server-generated security, rate-limit, Turnstile, and email notification audit logs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "endpoint": { "type": "string", "maxLength": 64 },
+        "outcome": { "type": "string", "maxLength": 64 },
+        "clientIp": { "type": "string", "maxLength": 64 },
+        "turnstileStatus": { "type": "string", "maxLength": 64 },
+        "rateLimitStatus": { "type": "string", "maxLength": 64 },
+        "validationStatus": { "type": "string", "maxLength": 64 },
+        "emailStatus": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "timestamp", "endpoint", "outcome"]
     }
   },
   "firestore": {
     "/enquiries/{enquiryId}": {
       "schema": { "$ref": "#/entities/Enquiry" },
-      "description": "Collection of incoming quote requests and contact form submissions"
+      "description": "Collection of incoming quote requests and contact form submissions (Admin SDK server writes only; direct client writes denied)"
     },
     "/testimonials/{testimonialId}": {
       "schema": { "$ref": "#/entities/Testimonial" },
-      "description": "Collection of customer testimonials"
+      "description": "Collection of customer testimonials (admin-only writes)"
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/User" },
@@ -308,7 +325,7 @@
     },
     "/website_chatbot_leads/{leadId}": {
       "schema": { "$ref": "#/entities/ChatbotLead" },
-      "description": "Collection of qualified project leads submitted through the website AI chatbot"
+      "description": "Collection of qualified project leads (Admin SDK server writes only; direct client writes denied)"
     },
     "/quiz_profiles/{userId}": {
       "schema": { "$ref": "#/entities/QuizProfile" },
@@ -349,6 +366,10 @@
     "/quiz_media/{mediaId}": {
       "schema": { "$ref": "#/entities/QuizMedia" },
       "description": "Visual quiz media registry"
+    },
+    "/security_events/{eventId}": {
+      "schema": { "$ref": "#/entities/SecurityEvent" },
+      "description": "Server-generated anti-spam and security monitoring telemetry (Admin SDK writes only, admin read-only)"
     }
   }
 }

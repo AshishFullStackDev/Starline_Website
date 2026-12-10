@@ -35,27 +35,8 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // Enquiry validation (requires verified server-pipeline schema)
-    function isValidEnquiry(data, enquiryId) {
-      return data.keys().hasAll(['id', 'formType', 'name', 'email', 'phone', 'message', 'createdAt', 'spamStatus', 'turnstileVerified', 'submittedVia'])
-        && data.keys().hasOnly(['id', 'formType', 'name', 'email', 'phone', 'company', 'location', 'product', 'message', 'createdAt', 'status', 'spamStatus', 'spamScore', 'spamReasons', 'turnstileVerified', 'submittedVia'])
-        && data.id is string && data.id == enquiryId && data.id.matches('^ENQ-[0-9]{8}-[A-Z0-9]{6}$')
-        && data.formType is string && data.formType.size() >= 2 && data.formType.size() <= 64
-        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
-        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
-        && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 30
-        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
-        && ((data.createdAt is timestamp && data.createdAt == request.time) || (data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64))
-        && (!('location' in data) || (data.location is string && data.location.size() <= 120))
-        && (!('product' in data) || (data.product is string && data.product.size() <= 120))
-        && (!('company' in data) || (data.company is string && data.company.size() <= 120))
-        && (!('status' in data) || (data.status is string && data.status in ['new', 'flagged_spam', 'contacted', 'closed']))
-        && data.spamStatus is string && data.spamStatus in ['clean', 'suspicious']
-        && (!('spamScore' in data) || ((data.spamScore is int || data.spamScore is number) && data.spamScore >= 0 && data.spamScore < 60))
-        && (!('spamReasons' in data) || (data.spamReasons is list && data.spamReasons.size() <= 10 && (data.spamReasons.size() == 0 || data.spamReasons[0] is string)))
-        && data.turnstileVerified is bool && data.turnstileVerified == true
-        && data.submittedVia is string && data.submittedVia == 'api_v2';
-    }
+    // Enquiries and security telemetry are written strictly by the trusted Express backend via Firebase Admin SDK.
+    // All direct browser/REST writes are blocked below.
 
     // Testimonial validation
     function isValidTestimonial(data) {
@@ -89,32 +70,7 @@ service cloud.firestore {
         && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
     }
 
-    // Chatbot Lead validation
-    function isValidChatbotLead(data) {
-      return data.keys().hasAll(['id', 'fullName', 'phone', 'email', 'sourcePage', 'consentGiven', 'createdAt'])
-        && data.keys().hasOnly([
-          'id', 'fullName', 'company', 'phone', 'email',
-          'projectLocation', 'projectType', 'requiredEquipment', 'expectedTimeline',
-          'notes', 'sourcePage', 'language', 'consentGiven', 'conversationSummary',
-          'status', 'createdAt'
-        ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
-        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
-        && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 30
-        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
-        && data.sourcePage is string && data.sourcePage.size() > 0 && data.sourcePage.size() <= 500
-        && data.consentGiven is bool && data.consentGiven == true
-        && ((data.createdAt is timestamp && data.createdAt == request.time) || (data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64))
-        && (!('company' in data) || (data.company is string && data.company.size() <= 120))
-        && (!('projectLocation' in data) || (data.projectLocation is string && data.projectLocation.size() <= 120))
-        && (!('projectType' in data) || (data.projectType is string && data.projectType.size() <= 100))
-        && (!('requiredEquipment' in data) || (data.requiredEquipment is string && data.requiredEquipment.size() <= 500))
-        && (!('expectedTimeline' in data) || (data.expectedTimeline is string && data.expectedTimeline.size() <= 100))
-        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
-        && (!('language' in data) || (data.language is string && data.language.size() <= 40))
-        && (!('conversationSummary' in data) || (data.conversationSummary is string && data.conversationSummary.size() <= 2000))
-        && (!('status' in data) || (data.status is string && data.status.size() <= 30));
-    }
+
 
     // Quiz Arena Profile validation (bounded stats, array type/size guards & role immutability)
     function isValidQuizProfileBase(data, userId) {
@@ -323,17 +279,17 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
-    // Enquiries collection rules - Customer records must NOT be publicly readable.
+    // Enquiries collection rules - Strict server-side Admin SDK creation only; zero client create/update/delete.
     match /enquiries/{enquiryId} {
-      allow create: if isValidId(enquiryId) && isValidEnquiry(incoming(), enquiryId);
-      allow get, list, update, delete: if isAdmin();
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
     }
 
-    // Testimonials collection rules
+    // Testimonials collection rules - Public read, strictly admin-only write
     match /testimonials/{testimonialId} {
       allow get, list: if true;
-      allow create: if isValidId(testimonialId) && isValidTestimonial(incoming());
-      allow update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(testimonialId) && isValidTestimonial(incoming());
+      allow delete: if isAdmin();
     }
 
     // Users collection rules (strict PII isolation + immutable role/uid/createdAt for owner updates)
@@ -354,10 +310,28 @@ service cloud.firestore {
       );
     }
 
-    // Chatbot leads collection rules
+    // Chatbot leads collection rules - Strictly server/admin managed (zero unauthenticated client writes)
     match /website_chatbot_leads/{leadId} {
-      allow create: if isValidId(leadId) && isValidChatbotLead(incoming());
-      allow get, list, update, delete: if isAdmin();
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Server-side anti-spam & security state collections (Admin SDK only, never directly client-accessible)
+    match /turnstile_used_tokens/{tokenHash} {
+      allow read, write: if false;
+    }
+    match /enquiry_rate_limits/{ipHash} {
+      allow read, write: if false;
+    }
+    match /enquiry_contact_guards/{guardKey} {
+      allow read, write: if false;
+    }
+    match /enquiry_email_locks/{enquiryId} {
+      allow read, write: if false;
+    }
+    match /security_events/{eventId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
     }
 
     // Quiz Arena Profiles (owner can create initial profile, update profile details, and record bounded quiz progress)

@@ -768,19 +768,8 @@ function shareWebsite() {
 }
 
 // ===================================================================
-// CONTACT FORM HANDLING - Enquiry API (email) + WhatsApp click-to-chat
+// CONTACT FORM HANDLING - Secured Express Backend API + WhatsApp
 // ===================================================================
-// The contact form posts to a small backend (see server/ folder) that emails
-// every enquiry to us. Update ENQUIRY_API_URL to the deployed server's URL
-// once it's hosted (see server/README.md).
-// In addition, after a successful submit we show a WhatsApp click-to-chat
-// button pre-filled with the enquiry details - this works with zero
-// third-party API dependency (the visitor just taps it and hits send).
-const ENQUIRY_API_URL = 'direct-firebase';
-
-function getEnquiryApiEndpoint() {
-    return 'direct-firebase';
-}
 
 // Sanitize URL parameters to prevent XSS
 function getURLParameter(param) {
@@ -1013,13 +1002,13 @@ function showEnquirySuccessModal(info) {
             emailBannerEl.style.background = '#f0fdf4';
             emailBannerEl.style.border = '1px solid #86efac';
             emailBannerEl.style.color = '#166534';
-            emailBannerEl.innerHTML = '✉️ <strong>EmailJS Dispatched:</strong> Notification email sent directly to <strong>starlineadventure@gmail.com</strong>';
+            emailBannerEl.innerHTML = '✉️ <strong>Notification Sent:</strong> Notification email sent directly to <strong>starlineadventure@gmail.com</strong>';
         } else if (info.emailError) {
             emailBannerEl.style.display = 'block';
             emailBannerEl.style.background = '#fefce8';
             emailBannerEl.style.border = '1px solid #fef08a';
             emailBannerEl.style.color = '#854d0e';
-            emailBannerEl.innerHTML = '💾 <strong>Firestore Saved:</strong> Your enquiry is securely saved. <br><span style="font-size: 0.8rem; opacity: 0.85;">(Email notification: ' + escapeHtmlString(info.emailError) + ')</span>';
+            emailBannerEl.innerHTML = '💾 <strong>Enquiry Saved:</strong> Your enquiry is securely saved. <br><span style="font-size: 0.8rem; opacity: 0.85;">(Email notification: ' + escapeHtmlString(info.emailError) + ')</span>';
         } else {
             emailBannerEl.style.display = 'none';
         }
@@ -1223,6 +1212,7 @@ const StarlineSecurity = (function () {
         }
 
         if (form.dataset.turnstileWidgetId) {
+            resetTurnstile(form);
             return;
         }
 
@@ -1230,6 +1220,7 @@ const StarlineSecurity = (function () {
         try {
             const widgetId = turnstile.render(wrap, {
                 sitekey: cfg.siteKey,
+                action: 'enquiry',
                 theme: 'light',
                 size: 'flexible',
                 callback: function (token) {
@@ -1330,7 +1321,7 @@ const StarlineSecurity = (function () {
         return { valid: true };
     }
 
-    async function submitToSecuredEndpoint(form, basePayload) {
+    async function submitToSecuredEndpoint(form, basePayload, endpointPath = '/api/enquiry') {
         const hpInput = ensureHoneypot(form);
         if (hpInput && hpInput.value) {
             throw new Error('Automated spam submission rejected.');
@@ -1349,9 +1340,12 @@ const StarlineSecurity = (function () {
             formElapsedMs: Math.max(0, Date.now() - renderedAt)
         });
 
-        const apiUrl = (typeof window !== 'undefined' && window.STARLINE_CONFIG && typeof window.STARLINE_CONFIG.getEnquiryApiUrl === 'function')
-            ? window.STARLINE_CONFIG.getEnquiryApiUrl()
-            : '/api/enquiry';
+        const cleanEndpoint = String(endpointPath || '/api/enquiry');
+        const apiUrl = (typeof window !== 'undefined' && window.STARLINE_CONFIG && typeof window.STARLINE_CONFIG.getApiEndpointUrl === 'function')
+            ? window.STARLINE_CONFIG.getApiEndpointUrl(cleanEndpoint)
+            : ((typeof window !== 'undefined' && window.STARLINE_CONFIG && typeof window.STARLINE_CONFIG.getEnquiryApiUrl === 'function')
+                ? window.STARLINE_CONFIG.getEnquiryApiUrl(cleanEndpoint)
+                : cleanEndpoint);
 
         try {
             const response = await fetch(apiUrl, {
@@ -1366,25 +1360,6 @@ const StarlineSecurity = (function () {
             const data = await response.json().catch(() => ({}));
             if (!response.ok || !data || data.ok !== true) {
                 throw new Error((data && data.error) || 'Unable to submit your enquiry right now. Please try again.');
-            }
-
-            // Optional EmailJS fallback ONLY when server confirms clean submission and SMTP wasn't dispatched
-            if (!data.emailSent && data.allowClientEmail === true && data.spamStatus === 'clean') {
-                try {
-                    if (!window.StarlineEmailJS) {
-                        try { await import('/js/emailjs-service.js'); } catch (e) {}
-                    }
-                    if (window.StarlineEmailJS && typeof window.StarlineEmailJS.sendEnquiryEmail === 'function') {
-                        const emailRes = await window.StarlineEmailJS.sendEnquiryEmail(Object.assign({}, requestBody, {
-                            id: data.enquiryId || data.id,
-                            spamStatus: data.spamStatus,
-                            turnstileVerified: true
-                        }));
-                        if (emailRes && emailRes.sent) {
-                            data.emailSent = true;
-                        }
-                    }
-                } catch (emailErr) {}
             }
 
             return data;
@@ -1414,7 +1389,7 @@ function handleEnquiry(event) {
     const status = form.querySelector('.form-status') || document.getElementById('contactFormStatus');
     const submitBtn = form.querySelector('button[type="submit"]') || form.querySelector('.submit-btn');
     
-    if (submitBtn && submitBtn.disabled) return;
+    if (form.dataset.submitting === 'true' || (submitBtn && submitBtn.disabled)) return;
 
     const nameInput = getFormField(form, 'name', 'contactName', 'detailEnquiryName', 'name');
     const emailInput = getFormField(form, 'email', 'contactEmail', 'detailEnquiryEmail', 'email');
@@ -1432,8 +1407,14 @@ function handleEnquiry(event) {
     }
 
     let defaultFormType = 'Contact Form';
-    if (form.id === 'sidebarProductEnquiryForm') defaultFormType = 'Product Page RFQ';
-    else if (form.id === 'quoteModalForm') defaultFormType = 'Quick RFQ';
+    let endpointPath = '/api/enquiry';
+    if (form.id === 'sidebarProductEnquiryForm') {
+        defaultFormType = 'Product Page RFQ';
+        endpointPath = '/api/rfq';
+    } else if (form.id === 'quoteModalForm') {
+        defaultFormType = 'Quick RFQ';
+        endpointPath = '/api/quote';
+    }
 
     const formData = {
         name: nameInput ? nameInput.value.trim() : '',
@@ -1473,8 +1454,8 @@ function handleEnquiry(event) {
         return;
     }
 
-    if (!formData.message || formData.message.length < 10) {
-        setFormStatus(status, '❌ Please provide details about your project requirements (minimum 10 characters).', 'error');
+    if (!formData.message || formData.message.length < 6) {
+        setFormStatus(status, '❌ Please provide details about your project requirements (minimum 6 characters).', 'error');
         messageInput?.focus();
         return;
     }
@@ -1488,6 +1469,7 @@ function handleEnquiry(event) {
     if (!formData.company) formData.company = 'N/A';
     if (!formData.product) formData.product = detectProductFromUrl(window.location.href);
 
+    form.dataset.submitting = 'true';
     const originalBtnHtml = submitBtn ? submitBtn.innerHTML : 'Submit Enquiry';
     if (submitBtn) {
         submitBtn.disabled = true;
@@ -1495,8 +1477,9 @@ function handleEnquiry(event) {
     }
     setFormStatus(status, '⏳ Submitting your enquiry to our adventure engineering team...', 'loading');
 
-    StarlineSecurity.submitToSecuredEndpoint(form, formData)
+    StarlineSecurity.submitToSecuredEndpoint(form, formData, endpointPath)
     .then(data => {
+        delete form.dataset.submitting;
         if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.innerHTML = originalBtnHtml;
@@ -1522,6 +1505,7 @@ function handleEnquiry(event) {
         form.reset();
     })
     .catch(error => {
+        delete form.dataset.submitting;
         console.error('Enquiry submission failure:', error);
         if (submitBtn) {
             submitBtn.disabled = false;
@@ -2044,8 +2028,10 @@ function bindQuoteModalEvents() {
     });
 
     if (form) {
+        let isSubmitting = false;
         form.addEventListener('submit', function(e) {
             e.preventDefault();
+            if (isSubmitting) return;
 
             const nameInput = document.getElementById('quoteModalName');
             const emailInput = document.getElementById('quoteModalEmail');
@@ -2088,8 +2074,8 @@ function bindQuoteModalEvents() {
             }
 
             // Validation - Message
-            if (!message || message.length < 10) {
-                showModalStatus('Please describe your project requirements or message (minimum 10 characters).', 'error');
+            if (!message || message.length < 6) {
+                showModalStatus('Please describe your project requirements or message (minimum 6 characters).', 'error');
                 messageInput?.focus();
                 return;
             }
@@ -2100,6 +2086,7 @@ function bindQuoteModalEvents() {
                 return;
             }
 
+            isSubmitting = true;
             showModalStatus('Submitting your quotation request...', 'loading');
             if (submitBtn) {
                 submitBtn.disabled = true;
@@ -2117,8 +2104,13 @@ function bindQuoteModalEvents() {
                 formType: 'Get a Quote'
             };
 
-            StarlineSecurity.submitToSecuredEndpoint(form, payload)
+            StarlineSecurity.submitToSecuredEndpoint(form, payload, '/api/quote')
             .then(data => {
+                isSubmitting = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = 'Get a Quote';
+                }
                 const enquiryId = data.enquiryId || data.id || generateStarlineEnquiryId();
                 
                 // Show success view
@@ -2129,7 +2121,7 @@ function bindQuoteModalEvents() {
                     const emailBannerHtml = data.emailSent
                         ? `<div style="background: #f0fdf4; border: 1px solid #86efac; color: #166534; padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 0.86rem; font-weight: 600;">✉️ Notification email dispatched to <strong>starlineadventure@gmail.com</strong></div>`
                         : (data.emailError
-                            ? `<div style="background: #fefce8; border: 1px solid #fef08a; color: #854d0e; padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 0.86rem;">💾 <strong>Firestore Saved:</strong> Enquiry securely recorded. <br><span style="font-size: 0.78rem; opacity: 0.85;">(${escapeHTML(data.emailError)})</span></div>`
+                            ? `<div style="background: #fefce8; border: 1px solid #fef08a; color: #854d0e; padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 0.86rem;">💾 <strong>Enquiry Saved:</strong> Enquiry securely recorded. <br><span style="font-size: 0.78rem; opacity: 0.85;">(${escapeHTML(data.emailError)})</span></div>`
                             : '');
 
                     successDesc.innerHTML = `
@@ -2151,6 +2143,7 @@ function bindQuoteModalEvents() {
                 form.reset();
             })
             .catch(err => {
+                isSubmitting = false;
                 if (submitBtn) {
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = 'Get a Quote';
@@ -2354,8 +2347,10 @@ function bindRequirementModalEvents() {
     });
 
     if (form) {
+        let isSubmitting = false;
         form.addEventListener('submit', function(e) {
             e.preventDefault();
+            if (isSubmitting) return;
 
             const nameInput = document.getElementById('reqModalName');
             const phoneInput = document.getElementById('reqModalPhone');
@@ -2419,9 +2414,9 @@ function bindRequirementModalEvents() {
                 }
             }
 
-            // 4. Requirement Details* (Required, min 10 chars)
-            if (!details || details.length < 10) {
-                setFieldError(detailsInput, 'reqErrorDetails', 'Please provide details about your requirement (minimum 10 characters).');
+            // 4. Requirement Details* (Required, min 6 chars)
+            if (!details || details.length < 6) {
+                setFieldError(detailsInput, 'reqErrorDetails', 'Please provide details about your requirement (minimum 6 characters).');
             }
 
             if (!isValid) {
@@ -2438,6 +2433,7 @@ function bindRequirementModalEvents() {
                 return;
             }
 
+            isSubmitting = true;
             // Loading state
             if (submitBtn) {
                 submitBtn.disabled = true;
@@ -2460,8 +2456,13 @@ function bindRequirementModalEvents() {
                 formType: 'Tell Us Your Requirement'
             };
 
-            StarlineSecurity.submitToSecuredEndpoint(form, payload)
+            StarlineSecurity.submitToSecuredEndpoint(form, payload, '/api/enquiry')
             .then(data => {
+                isSubmitting = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = 'Submit Requirement &rarr;';
+                }
                 const enquiryId = data.enquiryId || data.id || generateStarlineEnquiryId();
                 
                 form.style.display = 'none';
@@ -2486,6 +2487,7 @@ function bindRequirementModalEvents() {
                 form.reset();
             })
             .catch(err => {
+                isSubmitting = false;
                 if (submitBtn) {
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = 'Submit Requirement &rarr;';
@@ -2694,8 +2696,10 @@ function bindAskActivityModalEvents() {
     });
 
     if (form) {
+        let isSubmitting = false;
         form.addEventListener('submit', function(e) {
             e.preventDefault();
+            if (isSubmitting) return;
 
             const nameInput = document.getElementById('askModalName');
             const phoneInput = document.getElementById('askModalPhone');
@@ -2766,9 +2770,9 @@ function bindAskActivityModalEvents() {
                 setFieldError(activityInput, 'askErrorActivity', 'Please specify the activity or equipment required.');
             }
 
-            // 5. Requirement Details* (Required, min 10 chars)
-            if (!details || details.length < 10) {
-                setFieldError(detailsInput, 'askErrorDetails', 'Please provide details about your request (minimum 10 characters).');
+            // 5. Requirement Details* (Required, min 6 chars)
+            if (!details || details.length < 6) {
+                setFieldError(detailsInput, 'askErrorDetails', 'Please provide details about your request (minimum 6 characters).');
             }
 
             if (!isValid) {
@@ -2785,6 +2789,7 @@ function bindAskActivityModalEvents() {
                 return;
             }
 
+            isSubmitting = true;
             // Loading state
             if (submitBtn) {
                 submitBtn.disabled = true;
@@ -2807,8 +2812,13 @@ function bindAskActivityModalEvents() {
                 formType: 'Ask for Another Activity'
             };
 
-            StarlineSecurity.submitToSecuredEndpoint(form, payload)
+            StarlineSecurity.submitToSecuredEndpoint(form, payload, '/api/enquiry')
             .then(data => {
+                isSubmitting = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = 'Send Request &rarr;';
+                }
                 const enquiryId = data.enquiryId || data.id || generateStarlineEnquiryId();
                 
                 form.style.display = 'none';
@@ -2833,6 +2843,7 @@ function bindAskActivityModalEvents() {
                 form.reset();
             })
             .catch(err => {
+                isSubmitting = false;
                 if (submitBtn) {
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = 'Send Request &rarr;';
@@ -3003,8 +3014,10 @@ function initContactForm() {
     const productParam = urlParams.get('product') || urlParams.get('equipment') || urlParams.get('activity');
     const internalProduct = productParam || detectProductFromUrl(window.location.href);
 
+    let isSubmitting = false;
     form.addEventListener('submit', function(e) {
         e.preventDefault();
+        if (isSubmitting) return;
 
         // 1. Anti-spam honeypot check
         const hp = form.querySelector('[name="website_hp"]');
@@ -3066,9 +3079,9 @@ function initContactForm() {
             setError(phoneInput, 'error-contactPhone', phoneCheck.error);
         }
 
-        // 4. Validate Message (Required, min 10 chars)
-        if (!message || message.length < 10) {
-            setError(messageInput, 'error-contactMessage', 'Please provide details about your project requirements (minimum 10 characters).');
+        // 4. Validate Message (Required, min 6 chars)
+        if (!message || message.length < 6) {
+            setError(messageInput, 'error-contactMessage', 'Please provide details about your project requirements (minimum 6 characters).');
         }
 
         if (!isValid) {
@@ -3087,6 +3100,7 @@ function initContactForm() {
             return;
         }
 
+        isSubmitting = true;
         // Loading state & prevent double submission
         if (submitBtn) {
             submitBtn.disabled = true;
@@ -3110,8 +3124,9 @@ function initContactForm() {
             formType: 'Contact Form'
         };
 
-        StarlineSecurity.submitToSecuredEndpoint(form, payload)
+        StarlineSecurity.submitToSecuredEndpoint(form, payload, '/api/enquiry')
         .then(data => {
+            isSubmitting = false;
             const enquiryId = data.enquiryId || data.id || generateStarlineEnquiryId();
             if (statusDiv) {
                 const waText = encodeURIComponent(`Hello Starline Adventures, I am interested in your adventure rides/equipment. I would like to discuss a project [Enquiry ID: ${enquiryId}]`);
@@ -3156,6 +3171,7 @@ function initContactForm() {
             }
         })
         .catch(err => {
+            isSubmitting = false;
             console.error('Contact form submission error:', err);
             if (statusDiv) {
                 statusDiv.innerHTML = `

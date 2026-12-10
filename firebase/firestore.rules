@@ -35,27 +35,8 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // Enquiry validation (requires verified server-pipeline schema)
-    function isValidEnquiry(data, enquiryId) {
-      return data.keys().hasAll(['id', 'formType', 'name', 'email', 'phone', 'message', 'createdAt', 'spamStatus', 'turnstileVerified', 'submittedVia'])
-        && data.keys().hasOnly(['id', 'formType', 'name', 'email', 'phone', 'company', 'location', 'product', 'message', 'createdAt', 'status', 'spamStatus', 'spamScore', 'spamReasons', 'turnstileVerified', 'submittedVia'])
-        && data.id is string && data.id == enquiryId && data.id.matches('^ENQ-[0-9]{8}-[A-Z0-9]{6}$')
-        && data.formType is string && data.formType.size() >= 2 && data.formType.size() <= 64
-        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
-        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
-        && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 30
-        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
-        && ((data.createdAt is timestamp && data.createdAt == request.time) || (data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64))
-        && (!('location' in data) || (data.location is string && data.location.size() <= 120))
-        && (!('product' in data) || (data.product is string && data.product.size() <= 120))
-        && (!('company' in data) || (data.company is string && data.company.size() <= 120))
-        && (!('status' in data) || (data.status is string && data.status in ['new', 'flagged_spam', 'contacted', 'closed']))
-        && data.spamStatus is string && data.spamStatus in ['clean', 'suspicious']
-        && (!('spamScore' in data) || ((data.spamScore is int || data.spamScore is number) && data.spamScore >= 0 && data.spamScore < 60))
-        && (!('spamReasons' in data) || (data.spamReasons is list && data.spamReasons.size() <= 10 && (data.spamReasons.size() == 0 || data.spamReasons[0] is string)))
-        && data.turnstileVerified is bool && data.turnstileVerified == true
-        && data.submittedVia is string && data.submittedVia == 'api_v2';
-    }
+    // Enquiries and security telemetry are written strictly by the trusted Express backend via Firebase Admin SDK.
+    // All direct browser/REST writes are blocked below.
 
     // Testimonial validation
     function isValidTestimonial(data) {
@@ -70,45 +51,28 @@ service cloud.firestore {
         && (!('location' in data) || (data.location is string && data.location.size() <= 100));
     }
 
-    // User validation
-    function isValidUser(data) {
+    // User validation (supports legacy minimal records and enriched Quiz Arena login records)
+    function isValidUser(data, userId) {
       return data.keys().hasAll(['uid', 'email', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt'])
-        && data.uid is string && data.uid.size() <= 128
-        && data.email is string && data.email.size() <= 120
-        && data.createdAt is string && data.createdAt.size() <= 64
-        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
-        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500));
-    }
-
-    // Chatbot Lead validation
-    function isValidChatbotLead(data) {
-      return data.keys().hasAll(['id', 'fullName', 'phone', 'email', 'sourcePage', 'consentGiven', 'createdAt'])
         && data.keys().hasOnly([
-          'id', 'fullName', 'company', 'phone', 'email',
-          'projectLocation', 'projectType', 'requiredEquipment', 'expectedTimeline',
-          'notes', 'sourcePage', 'language', 'consentGiven', 'conversationSummary',
-          'status', 'createdAt'
+          'uid', 'email', 'displayName', 'photoURL', 'role',
+          'selectedClass', 'schoolName', 'lastLoginAt', 'createdAt', 'updatedAt'
         ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
-        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
-        && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 30
-        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
-        && data.sourcePage is string && data.sourcePage.size() > 0 && data.sourcePage.size() <= 500
-        && data.consentGiven is bool && data.consentGiven == true
-        && ((data.createdAt is timestamp && data.createdAt == request.time) || (data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64))
-        && (!('company' in data) || (data.company is string && data.company.size() <= 120))
-        && (!('projectLocation' in data) || (data.projectLocation is string && data.projectLocation.size() <= 120))
-        && (!('projectType' in data) || (data.projectType is string && data.projectType.size() <= 100))
-        && (!('requiredEquipment' in data) || (data.requiredEquipment is string && data.requiredEquipment.size() <= 500))
-        && (!('expectedTimeline' in data) || (data.expectedTimeline is string && data.expectedTimeline.size() <= 100))
-        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
-        && (!('language' in data) || (data.language is string && data.language.size() <= 40))
-        && (!('conversationSummary' in data) || (data.conversationSummary is string && data.conversationSummary.size() <= 2000))
-        && (!('status' in data) || (data.status is string && data.status.size() <= 30));
+        && data.uid is string && data.uid == userId && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 120
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
+        && (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100))
+        && (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('role' in data) || (data.role is string && data.role in ['student', 'venue_admin', 'admin']))
+        && (!('selectedClass' in data) || ((data.selectedClass is int || data.selectedClass is number) && data.selectedClass >= 5 && data.selectedClass <= 10))
+        && (!('schoolName' in data) || data.schoolName == null || (data.schoolName is string && data.schoolName.size() <= 120))
+        && (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 64))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
     }
 
-    // Quiz Arena Profile validation (tamper-proof stats & roles)
+
+
+    // Quiz Arena Profile validation (bounded stats, array type/size guards & role immutability)
     function isValidQuizProfileBase(data, userId) {
       return data.keys().hasAll([
           'uid', 'displayName', 'selectedClass', 'totalPoints',
@@ -118,22 +82,24 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid', 'displayName', 'email', 'selectedClass', 'schoolName',
           'totalPoints', 'bestScore', 'bestPercentage', 'quizzesCompleted',
-          'dailyStreak', 'lastDailyDate', 'badges', 'managedVenues',
-          'role', 'createdAt', 'updatedAt'
+          'dailyStreak', 'lastDailyDate', 'lastPlayedAt', 'badges', 'playedCategories',
+          'managedVenues', 'role', 'createdAt', 'updatedAt'
         ])
-        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.uid is string && data.uid == userId && data.uid.size() > 0 && data.uid.size() <= 128
         && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
-        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
-        && (!('schoolName' in data) || (data.schoolName is string && data.schoolName.size() <= 120))
+        && (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 120))
+        && (!('schoolName' in data) || data.schoolName == null || (data.schoolName is string && data.schoolName.size() <= 120))
         && (data.selectedClass is int || data.selectedClass is number) && data.selectedClass >= 5 && data.selectedClass <= 10
-        && (data.totalPoints is int || data.totalPoints is number) && data.totalPoints >= 0
-        && (data.bestScore is int || data.bestScore is number) && data.bestScore >= 0 && data.bestScore <= 100
+        && (data.totalPoints is int || data.totalPoints is number) && data.totalPoints >= 0 && data.totalPoints <= 1000000
+        && (data.bestScore is int || data.bestScore is number) && data.bestScore >= 0 && data.bestScore <= 200
         && (data.bestPercentage is int || data.bestPercentage is number) && data.bestPercentage >= 0 && data.bestPercentage <= 100
-        && (data.quizzesCompleted is int || data.quizzesCompleted is number) && data.quizzesCompleted >= 0
-        && (!('dailyStreak' in data) || ((data.dailyStreak is int || data.dailyStreak is number) && data.dailyStreak >= 0))
+        && (data.quizzesCompleted is int || data.quizzesCompleted is number) && data.quizzesCompleted >= 0 && data.quizzesCompleted <= 100000
+        && (!('dailyStreak' in data) || ((data.dailyStreak is int || data.dailyStreak is number) && data.dailyStreak >= 0 && data.dailyStreak <= 3650))
         && (!('lastDailyDate' in data) || (data.lastDailyDate is string && data.lastDailyDate.size() <= 20))
-        && data.badges is list && data.badges.size() <= 30
-        && (!('managedVenues' in data) || (data.managedVenues is list && data.managedVenues.size() <= 30))
+        && (!('lastPlayedAt' in data) || (data.lastPlayedAt is string && data.lastPlayedAt.size() <= 64))
+        && data.badges is list && data.badges.size() <= 30 && (data.badges.size() == 0 || data.badges[0] is string)
+        && (!('playedCategories' in data) || (data.playedCategories is list && data.playedCategories.size() <= 10 && (data.playedCategories.size() == 0 || data.playedCategories[0] is string)))
+        && (!('managedVenues' in data) || (data.managedVenues is list && data.managedVenues.size() <= 30 && (data.managedVenues.size() == 0 || data.managedVenues[0] is string)))
         && data.role is string && data.role in ['student', 'venue_admin', 'admin']
         && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
@@ -147,12 +113,13 @@ service cloud.firestore {
         && data.quizzesCompleted == 0
         && (!('dailyStreak' in data) || data.dailyStreak == 0)
         && data.badges.size() == 0
+        && (!('playedCategories' in data) || data.playedCategories.size() == 0)
         && (!('managedVenues' in data) || data.managedVenues.size() == 0)
         && data.role == 'student';
     }
 
-    function isValidQuizProfileSelfUpdate(data, oldData, userId) {
-      return isValidQuizProfileBase(data, userId)
+    function isValidQuizProfileInfoAction(data, oldData) {
+      return data.diff(oldData).affectedKeys().hasOnly(['displayName', 'email', 'selectedClass', 'schoolName', 'updatedAt'])
         && data.uid == oldData.uid
         && data.role == oldData.role
         && data.totalPoints == oldData.totalPoints
@@ -161,6 +128,23 @@ service cloud.firestore {
         && data.quizzesCompleted == oldData.quizzesCompleted
         && data.badges == oldData.badges
         && data.createdAt == oldData.createdAt;
+    }
+
+    function isValidQuizProfileProgressAction(data, oldData) {
+      return data.diff(oldData).affectedKeys().hasOnly([
+          'displayName', 'totalPoints', 'bestScore', 'bestPercentage',
+          'quizzesCompleted', 'dailyStreak', 'lastDailyDate', 'lastPlayedAt',
+          'badges', 'playedCategories', 'updatedAt'
+        ])
+        && data.uid == oldData.uid
+        && data.role == oldData.role
+        && data.createdAt == oldData.createdAt
+        && data.quizzesCompleted >= oldData.quizzesCompleted
+        && data.quizzesCompleted <= oldData.quizzesCompleted + 1
+        && data.totalPoints >= oldData.totalPoints
+        && data.totalPoints <= oldData.totalPoints + 200
+        && data.bestScore >= oldData.bestScore
+        && data.bestPercentage >= oldData.bestPercentage;
     }
 
     function isValidQuizCategory(data) {
@@ -188,14 +172,14 @@ service cloud.firestore {
         && (!('venueId' in data) || (data.venueId is string && data.venueId.size() <= 64))
         && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
         && data.question is string && data.question.size() >= 5 && data.question.size() <= 600
-        && data.options is list && data.options.size() == 4
+        && data.options is list && data.options.size() == 4 && data.options[0] is string
         && (data.correctAnswer is int || data.correctAnswer is number) && data.correctAnswer >= 0 && data.correctAnswer <= 3
         && data.explanation is string && data.explanation.size() > 0 && data.explanation.size() <= 600
         && data.difficulty is string && data.difficulty in ['Easy', 'Medium', 'Hard']
         && data.published is bool;
     }
 
-    function isValidQuizResult(data) {
+    function isValidQuizResult(data, resultId) {
       return data.keys().hasAll([
           'id', 'uid', 'displayName', 'category', 'mode', 'totalQuestions',
           'attempted', 'correct', 'incorrect', 'unanswered', 'score',
@@ -207,28 +191,51 @@ service cloud.firestore {
           'totalQuestions', 'attempted', 'correct', 'incorrect', 'unanswered',
           'score', 'percentage', 'timeTakenSeconds', 'performanceLevel', 'createdAt'
         ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.id is string && data.id == resultId && data.id.size() > 0 && data.id.size() <= 128
         && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
         && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 80
         && data.category is string && data.category.size() > 0 && data.category.size() <= 64
+        && (!('classLevel' in data) || data.classLevel == null || ((data.classLevel is int || data.classLevel is number) && data.classLevel >= 5 && data.classLevel <= 10))
+        && (!('subject' in data) || (data.subject is string && data.subject.size() <= 80))
+        && (!('difficulty' in data) || (data.difficulty is string && data.difficulty.size() <= 16))
         && data.mode is string && data.mode.size() > 0 && data.mode.size() <= 32
+        && (!('venueId' in data) || data.venueId == null || (data.venueId is string && data.venueId.size() <= 64))
+        && (!('tournamentId' in data) || data.tournamentId == null || (data.tournamentId is string && data.tournamentId.size() <= 64))
+        && (!('roomCode' in data) || data.roomCode == null || (data.roomCode is string && data.roomCode.size() <= 16))
+        && (data.totalQuestions is int || data.totalQuestions is number) && data.totalQuestions >= 1 && data.totalQuestions <= 200
+        && (data.attempted is int || data.attempted is number) && data.attempted >= 0 && data.attempted <= 200
+        && (data.correct is int || data.correct is number) && data.correct >= 0 && data.correct <= 200
+        && (data.incorrect is int || data.incorrect is number) && data.incorrect >= 0 && data.incorrect <= 200
+        && (data.unanswered is int || data.unanswered is number) && data.unanswered >= 0 && data.unanswered <= 200
         && (data.score is int || data.score is number) && data.score >= 0 && data.score <= 200
         && (data.percentage is int || data.percentage is number) && data.percentage >= 0 && data.percentage <= 100
+        && (data.timeTakenSeconds is int || data.timeTakenSeconds is number) && data.timeTakenSeconds >= 1 && data.timeTakenSeconds <= 86400
+        && data.performanceLevel is string && data.performanceLevel.size() > 0 && data.performanceLevel.size() <= 40
         && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
     }
 
-    function isValidLeaderboardEntry(data) {
+    function isValidLeaderboardEntry(data, entryId) {
       return data.keys().hasAll(['uid', 'displayName', 'totalPoints', 'bestScore', 'quizzesCompleted', 'updatedAt'])
         && data.keys().hasOnly([
           'uid', 'displayName', 'selectedClass', 'schoolName', 'category', 'venueId',
           'totalPoints', 'dailyPoints', 'dailyKey', 'weeklyPoints', 'weeklyKey',
           'monthlyPoints', 'monthlyKey', 'bestScore', 'quizzesCompleted', 'updatedAt'
         ])
-        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.uid is string && data.uid == entryId && data.uid.size() > 0 && data.uid.size() <= 128
         && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 80
-        && (data.totalPoints is int || data.totalPoints is number) && data.totalPoints >= 0
-        && (data.bestScore is int || data.bestScore is number) && data.bestScore >= 0 && data.bestScore <= 100
-        && (data.quizzesCompleted is int || data.quizzesCompleted is number) && data.quizzesCompleted >= 0
+        && (!('selectedClass' in data) || ((data.selectedClass is int || data.selectedClass is number) && data.selectedClass >= 5 && data.selectedClass <= 10))
+        && (!('schoolName' in data) || data.schoolName == null || (data.schoolName is string && data.schoolName.size() <= 120))
+        && (!('category' in data) || data.category == null || (data.category is string && data.category.size() <= 64))
+        && (!('venueId' in data) || data.venueId == null || (data.venueId is string && data.venueId.size() <= 64))
+        && (data.totalPoints is int || data.totalPoints is number) && data.totalPoints >= 0 && data.totalPoints <= 1000000
+        && (!('dailyPoints' in data) || ((data.dailyPoints is int || data.dailyPoints is number) && data.dailyPoints >= 0 && data.dailyPoints <= 100000))
+        && (!('dailyKey' in data) || (data.dailyKey is string && data.dailyKey.size() <= 16))
+        && (!('weeklyPoints' in data) || ((data.weeklyPoints is int || data.weeklyPoints is number) && data.weeklyPoints >= 0 && data.weeklyPoints <= 1000000))
+        && (!('weeklyKey' in data) || (data.weeklyKey is string && data.weeklyKey.size() <= 16))
+        && (!('monthlyPoints' in data) || ((data.monthlyPoints is int || data.monthlyPoints is number) && data.monthlyPoints >= 0 && data.monthlyPoints <= 1000000))
+        && (!('monthlyKey' in data) || (data.monthlyKey is string && data.monthlyKey.size() <= 16))
+        && (data.bestScore is int || data.bestScore is number) && data.bestScore >= 0 && data.bestScore <= 200
+        && (data.quizzesCompleted is int || data.quizzesCompleted is number) && data.quizzesCompleted >= 0 && data.quizzesCompleted <= 100000
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
     }
 
@@ -245,6 +252,7 @@ service cloud.firestore {
         && data.type is string && data.type in ['resort', 'agro-tourism', 'adventure-park', 'school']
         && data.location is string && data.location.size() > 0 && data.location.size() <= 120
         && data.accentColor is string && data.accentColor.size() > 0 && data.accentColor.size() <= 16
+        && (!('linkedCategories' in data) || (data.linkedCategories is list && data.linkedCategories.size() <= 10 && (data.linkedCategories.size() == 0 || data.linkedCategories[0] is string)))
         && data.published is bool
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
     }
@@ -271,32 +279,62 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
-    // Enquiries collection rules - Customer records must NOT be publicly readable.
+    // Enquiries collection rules - Strict server-side Admin SDK creation only; zero client create/update/delete.
     match /enquiries/{enquiryId} {
-      allow create: if isValidId(enquiryId) && isValidEnquiry(incoming(), enquiryId);
-      allow get, list, update, delete: if isAdmin();
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
     }
 
-    // Testimonials collection rules
+    // Testimonials collection rules - Public read, strictly admin-only write
     match /testimonials/{testimonialId} {
       allow get, list: if true;
-      allow create: if isValidId(testimonialId) && isValidTestimonial(incoming());
-      allow update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(testimonialId) && isValidTestimonial(incoming());
+      allow delete: if isAdmin();
     }
 
-    // Users collection rules
+    // Users collection rules (strict PII isolation + immutable role/uid/createdAt for owner updates)
     match /users/{userId} {
-      allow get, create, update: if (isOwner(userId) || isAdmin()) && isValidUser(incoming());
+      allow get: if isOwner(userId) || isAdmin();
       allow list, delete: if isAdmin();
+      allow create: if isValidId(userId) && isValidUser(incoming(), userId) && (
+        (isOwner(userId) && (!('role' in incoming()) || incoming().role == 'student'))
+        || isAdmin()
+      );
+      allow update: if isValidId(userId) && isValidUser(incoming(), userId) && (
+        isAdmin()
+        || (isOwner(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'selectedClass', 'schoolName', 'lastLoginAt', 'updatedAt'])
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && (!('role' in incoming()) || !('role' in existing()) || incoming().role == existing().role))
+      );
     }
 
-    // Chatbot leads collection rules
+    // Chatbot leads collection rules - Strictly server/admin managed (zero unauthenticated client writes)
     match /website_chatbot_leads/{leadId} {
-      allow create: if isValidId(leadId) && isValidChatbotLead(incoming());
-      allow get, list, update, delete: if isAdmin();
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
     }
 
-    // Quiz Arena Profiles
+    // Server-side anti-spam & security state collections (Admin SDK only, never directly client-accessible)
+    match /turnstile_used_tokens/{tokenHash} {
+      allow read, write: if false;
+    }
+    match /enquiry_rate_limits/{ipHash} {
+      allow read, write: if false;
+    }
+    match /enquiry_contact_guards/{guardKey} {
+      allow read, write: if false;
+    }
+    match /enquiry_email_locks/{enquiryId} {
+      allow read, write: if false;
+    }
+    match /security_events/{eventId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Quiz Arena Profiles (owner can create initial profile, update profile details, and record bounded quiz progress)
     match /quiz_profiles/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow list, delete: if isAdmin();
@@ -304,11 +342,12 @@ service cloud.firestore {
         (isOwner(userId) && isValidQuizProfileSelfCreate(incoming(), userId))
         || (isAdmin() && isValidQuizProfileBase(incoming(), userId))
       );
-      allow update: if isValidId(userId) && (
-        (isOwner(userId)
-          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'selectedClass', 'schoolName', 'updatedAt'])
-          && isValidQuizProfileSelfUpdate(incoming(), existing(), userId))
-        || (isAdmin() && isValidQuizProfileBase(incoming(), userId))
+      allow update: if isValidId(userId) && isValidQuizProfileBase(incoming(), userId) && (
+        isAdmin()
+        || (isOwner(userId) && (
+          isValidQuizProfileInfoAction(incoming(), existing())
+          || isValidQuizProfileProgressAction(incoming(), existing())
+        ))
       );
     }
 
@@ -325,18 +364,42 @@ service cloud.firestore {
       allow create, update: if isAdmin() && isValidId(questionId) && isValidQuizQuestion(incoming());
     }
 
-    // Quiz Results - Owner can read own verified attempts; only admin/server can write
+    // Quiz Results - Authenticated owner can create and read their own attempt records; immutable to non-admins
     match /quiz_results/{resultId} {
       allow get: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
       allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-      allow create, update: if isAdmin() && isValidId(resultId) && isValidQuizResult(incoming());
+      allow create: if isValidId(resultId) && isValidQuizResult(incoming(), resultId) && (
+        isAdmin()
+        || (isSignedIn() && incoming().uid == request.auth.uid)
+      );
+      allow update: if isAdmin() && isValidId(resultId) && isValidQuizResult(incoming(), resultId);
       allow delete: if isAdmin();
     }
 
-    // Leaderboard Entries - Public read (zero PII), admin-only write
+    // Leaderboard Entries - Public read (zero PII), owner-bounded upsert or admin write
     match /leaderboard_entries/{entryId} {
       allow get, list: if true;
-      allow create, update: if isAdmin() && isValidId(entryId) && isValidLeaderboardEntry(incoming());
+      allow create: if isValidId(entryId) && isValidLeaderboardEntry(incoming(), entryId) && (
+        isAdmin()
+        || (isOwner(entryId)
+          && incoming().totalPoints <= 200
+          && incoming().quizzesCompleted <= 1)
+      );
+      allow update: if isValidId(entryId) && isValidLeaderboardEntry(incoming(), entryId) && (
+        isAdmin()
+        || (isOwner(entryId)
+          && incoming().uid == existing().uid
+          && incoming().totalPoints >= existing().totalPoints
+          && incoming().totalPoints <= existing().totalPoints + 200
+          && incoming().quizzesCompleted >= existing().quizzesCompleted
+          && incoming().quizzesCompleted <= existing().quizzesCompleted + 1
+          && incoming().bestScore >= existing().bestScore
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'selectedClass', 'schoolName', 'category', 'venueId',
+            'totalPoints', 'dailyPoints', 'dailyKey', 'weeklyPoints', 'weeklyKey',
+            'monthlyPoints', 'monthlyKey', 'bestScore', 'quizzesCompleted', 'updatedAt'
+          ]))
+      );
       allow delete: if isAdmin();
     }
 

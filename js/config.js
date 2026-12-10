@@ -33,13 +33,12 @@ var STARLINE_CONFIG = (typeof window !== 'undefined' && window.STARLINE_CONFIG) 
     mapsLink: 'https://maps.app.goo.gl/ZfGAxr5sR2J8ZRk66',
 
     // ============================================================
-    // EMAILJS PUBLIC CONFIGURATION
-    // Direct client-side email dispatch to starlineadventure@gmail.com
+    // EMAILJS CLIENT DISPATCH DISABLED (BACKEND-ONLY EMAILS)
     // ============================================================
     emailjs: {
-        serviceId: 'service_cr564i3',
-        templateId: 'template_01ptjdf',
-        publicKey: 'A8riesDbY_laz4ioq',
+        serviceId: '',
+        templateId: '',
+        publicKey: '',
         recipientEmail: 'starlineadventure@gmail.com'
     },
 
@@ -148,13 +147,24 @@ var STARLINE_CONFIG = (typeof window !== 'undefined' && window.STARLINE_CONFIG) 
         return base ? `${base}/api/turnstile-config` : '/api/turnstile-config';
     },
 
+    getApiEndpointUrl: function(endpointPath = '/api/enquiry') {
+        const cleanPath = String(endpointPath || '/api/enquiry').startsWith('/')
+            ? String(endpointPath || '/api/enquiry')
+            : `/${String(endpointPath || 'api/enquiry')}`;
+        const base = this.getBackendBaseUrl();
+        return base ? `${base}${cleanPath}` : cleanPath;
+    },
+
     getEnquiryBackendUrl: function() {
         const base = this.getBackendBaseUrl();
         return base ? `${base}/api/enquiry` : '';
     },
 
     // Function to dynamically resolve the secured enquiry API endpoint
-    getEnquiryApiUrl: function() {
+    getEnquiryApiUrl: function(endpointPath = '/api/enquiry') {
+        if (endpointPath && endpointPath !== '/api/enquiry') {
+            return this.getApiEndpointUrl(endpointPath);
+        }
         if (typeof window === 'undefined') {
             return this.PRODUCTION_API_URL || '/api/enquiry';
         }

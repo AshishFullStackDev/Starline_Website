@@ -8,11 +8,6 @@ const compression = require('compression');
 const ROOT_DIR = path.resolve(__dirname, '..');
 const StarlineImageMap = require(path.join(ROOT_DIR, 'js/image-map.js'));
 
-// Firebase Modular SDK
-const { initializeApp } = require('firebase/app');
-const { getFirestore, doc, setDoc, getDoc, getDocs, collection, setLogLevel } = require('firebase/firestore');
-const { getAuth } = require('firebase/auth');
-
 const { generateChatReply, getGeminiStatus, initGeminiClient } = require('./gemini-service');
 const quizService = require('./quiz-service');
 const quizRealtime = require('./quiz-realtime');
@@ -24,8 +19,15 @@ const app = express();
 const IS_RENDER_ENV = Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_URL || process.env.USE_ENV_PORT === 'true');
 const PORT = IS_RENDER_ENV ? (Number(process.env.PORT) || 3000) : 3000;
 const NODE_ENV = process.env.NODE_ENV || 'production';
+const TRUST_PROXY_HOPS = (() => {
+  const raw = process.env.TRUST_PROXY_HOPS;
+  if (raw === undefined || raw === null || String(raw).trim() === '') return 1;
+  if (String(raw).trim().toLowerCase() === 'false') return false;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : 1;
+})();
 app.set('env', NODE_ENV);
-app.set('trust proxy', 1);
+app.set('trust proxy', TRUST_PROXY_HOPS);
 
 // Hide Express framework signature
 app.disable('x-powered-by');
@@ -60,7 +62,7 @@ app.use((req, res, next) => {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://api.emailjs.com https://*.onrender.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://challenges.cloudflare.com",
+    "connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://*.onrender.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://challenges.cloudflare.com",
     "frame-src 'self' https://maps.google.com https://*.firebaseapp.com https://accounts.google.com https://challenges.cloudflare.com",
     "frame-ancestors 'self' https://*.google.com https://*.googleusercontent.com https://localhost.corp.google.com:26001 https://*.run.app"
   ].join('; ');
@@ -169,6 +171,15 @@ app.use((req, res, next) => {
 
   // Guard sensitive POST endpoints against cross-origin forgery
   if (origin && !isOriginAllowed(origin) && (req.path.startsWith('/api/enquiry') || req.path.startsWith('/api/rfq') || req.path.startsWith('/api/quote'))) {
+    enquirySecurity.recordSecurityEvent({
+      endpoint: req.path,
+      clientIp: getClientIp(req),
+      userAgent: req.headers['user-agent'] || '',
+      origin,
+      referer: req.headers['referer'] || '',
+      outcome: 'origin_blocked',
+      errorCode: 'CORS_FORBIDDEN'
+    });
     return res.status(403).json({ ok: false, error: 'Unauthorized cross-origin submission.' });
   }
 
@@ -199,12 +210,9 @@ app.use((err, req, res, next) => {
 // 5. SECURE RATE LIMITING
 // Separate rate limits for general APIs and submissions
 // ============================================================
+// Strictly use Express req.ip governed by TRUST_PROXY_HOPS — never trust arbitrary leftmost X-Forwarded-For spoofing
 function getClientIp(req) {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (forwarded && typeof forwarded === 'string') {
-    return forwarded.split(',')[0].trim();
-  }
-  return req.ip || req.socket?.remoteAddress || 'unknown';
+  return enquirySecurity.normalizeIp(req.ip || req.socket?.remoteAddress || 'unknown');
 }
 
 // Enquiry rate limiter: 3 requests per 10 minutes per IP (enforced via enquiry-security)
@@ -346,33 +354,20 @@ function getStoredEnquiries() {
 }
 
 // ============================================================
-// 7. FIREBASE INITIALIZATION & CONNECTION TEST
+// 7. FIREBASE CLIENT CONFIG & ADMIN SDK REFERENCE
 // ============================================================
-let db = null;
-let auth = null;
 let firebaseConfig = null;
 
 try {
-  // Suppress benign internal gRPC idle stream disconnection messages from @firebase/firestore
-  if (typeof setLogLevel === 'function') {
-    setLogLevel('silent');
-  }
-
   const configPath = path.join(ROOT_DIR, 'firebase-applet-config.json');
   if (fs.existsSync(configPath)) {
     firebaseConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-    const firebaseApp = initializeApp(firebaseConfig);
-    const dbId = (firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)') 
-      ? firebaseConfig.firestoreDatabaseId 
-      : undefined;
-    db = dbId ? getFirestore(firebaseApp, dbId) : getFirestore(firebaseApp);
-    auth = getAuth(firebaseApp);
-    console.log('[Firebase Initialized]: Connected to Firestore database for project:', firebaseConfig.projectId);
+    console.log('[Firebase Config Loaded]: Project ID:', firebaseConfig.projectId);
   } else {
     console.warn('[Firebase Notice]: firebase-applet-config.json not found.');
   }
 } catch (fbErr) {
-  console.error('[Firebase Init Error]:', fbErr.message);
+  console.error('[Firebase Config Load Error]:', fbErr.message);
 }
 
 // HTML escape helper for XSS prevention in email templates
@@ -462,21 +457,11 @@ async function checkEnquiryIdExists(enquiryId) {
     }
   } catch (e) {}
 
-  // 2. Check in Firestore REST API
-  if (firebaseConfig && firebaseConfig.projectId && firebaseConfig.apiKey) {
+  // 2. Check via trusted Firebase Admin SDK only
+  if (adminFirestoreDb) {
     try {
-      const restUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/enquiries/${encodeURIComponent(enquiryId)}?key=${firebaseConfig.apiKey}`;
-      const res = await fetch(restUrl, { method: 'GET' });
-      if (res.ok) return true;
-    } catch (e) {}
-  }
-
-  // 3. Check in Modular SDK
-  if (db) {
-    try {
-      const docRef = doc(db, 'enquiries', enquiryId);
-      const docSnap = await getDoc(docRef);
-      if (docSnap && docSnap.exists()) return true;
+      const snap = await adminFirestoreDb.collection('enquiries').doc(enquiryId).get();
+      if (snap && snap.exists) return true;
     } catch (e) {}
   }
 
@@ -509,7 +494,7 @@ async function sendNotificationEmail(record) {
     return { sent: false, reason: 'Suppressed for flagged record', suppressed: true };
   }
 
-  // 1. Deduplication check
+  // 1. Fast in-memory check
   if (record.id && sentEnquiryEmailIds.has(record.id)) {
     console.log(`[Deduplication]: Email already sent for enquiry [${record.id}]. Skipping duplicate.`);
     return { sent: true, deduplicated: true };
@@ -520,21 +505,34 @@ async function sendNotificationEmail(record) {
   }
 
   const normalizedPhone = record.normalizedPhone || String(record.phone || '').replace(/[^\d+]/g, '');
-  const cooldownCheck = enquirySecurity.checkEmailNotificationCooldown({
+
+  // 2. Atomic distributed lock + contact cooldown check
+  const lockCheck = await enquirySecurity.claimEmailNotificationLock({
     enquiryId: record.id,
     email: record.email,
     normalizedPhone
   });
-  if (!cooldownCheck.allowed) {
-    console.warn(`[Email Cooldown]: Notification skipped for [${record.id}] (${cooldownCheck.reason}).`);
-    return { sent: false, reason: cooldownCheck.reason, cooldown: true };
+  if (!lockCheck.allowed) {
+    if (lockCheck.reason === 'duplicate_enquiry_id') {
+      console.log(`[Deduplication]: Lock held or sent for enquiry [${record.id}]. Skipping duplicate.`);
+      return { sent: false, deduplicated: true, reason: lockCheck.reason };
+    }
+    console.warn(`[Email Cooldown]: Notification skipped for [${record.id}] (${lockCheck.reason}).`);
+    return { sent: false, reason: lockCheck.reason, cooldown: true };
   }
 
   const { user: emailUser, pass: emailAppPassword, hasPassword, targetRecipient } = getEmailCredentials();
 
   if (!hasPassword) {
-    console.warn(`[Gmail SMTP Notice]: EMAIL_APP_PASSWORD not configured. Enquiry [${record.id}] saved to database and local store, email skipped.`);
-    return { sent: false, reason: 'EMAIL_APP_PASSWORD not configured. Generate a 16-character Google App Password for starlineadventure@gmail.com to enable direct email delivery.' };
+    await enquirySecurity.completeEmailNotificationLock({
+      enquiryId: record.id,
+      email: record.email,
+      normalizedPhone,
+      sent: false,
+      errorReason: 'smtp_unconfigured'
+    });
+    console.warn(`[Gmail SMTP Notice]: EMAIL_APP_PASSWORD not configured. Enquiry [${record.id}] saved safely, email skipped.`);
+    return { sent: false, smtpUnconfigured: true, reason: 'EMAIL_APP_PASSWORD not configured on server.' };
   }
 
   const transporter = nodemailer.createTransport({
@@ -669,24 +667,41 @@ async function sendNotificationEmail(record) {
     html: htmlBody
   };
 
-  const info = await transporter.sendMail(mailOptions);
+  try {
+    const info = await transporter.sendMail(mailOptions);
 
-  // Record in memory and persistent store to prevent duplicate/burst sends
-  if (record.id) {
-    sentEnquiryEmailIds.add(record.id);
+    if (record.id) {
+      sentEnquiryEmailIds.add(record.id);
+    }
+    await enquirySecurity.completeEmailNotificationLock({
+      enquiryId: record.id,
+      email: record.email,
+      normalizedPhone,
+      sent: true
+    });
+
+    console.log(`[Email Sent]: Dispatched notification for enquiry [${record.id}] to ${targetRecipient}. Message ID: ${info.messageId}`);
+    return {
+      sent: true,
+      messageId: info.messageId,
+      recipient: targetRecipient
+    };
+  } catch (mailErr) {
+    const cleanPass = emailAppPassword || '';
+    const safeErrMsg = mailErr && mailErr.message
+      ? (cleanPass ? mailErr.message.replace(new RegExp(cleanPass, 'g'), '***') : mailErr.message)
+      : 'SMTP delivery error';
+
+    await enquirySecurity.completeEmailNotificationLock({
+      enquiryId: record.id,
+      email: record.email,
+      normalizedPhone,
+      sent: false,
+      errorReason: safeErrMsg
+    });
+
+    throw new Error(safeErrMsg);
   }
-  enquirySecurity.recordEmailNotificationSent({
-    enquiryId: record.id,
-    email: record.email,
-    normalizedPhone: record.normalizedPhone || String(record.phone || '').replace(/[^\d+]/g, '')
-  });
-
-  console.log(`[Email Sent]: Dispatched notification for enquiry [${record.id}] to ${targetRecipient}. Message ID: ${info.messageId}`);
-  return {
-    sent: true,
-    messageId: info.messageId,
-    recipient: targetRecipient
-  };
 }
 
 async function sendCustomerConfirmationEmail(record) {
@@ -813,6 +828,7 @@ https://starlineadventure.com
 // ============================================================
 let firestoreWatcherActive = false;
 let adminFirestoreDb = null;
+let adminAuth = null;
 
 function initFirestoreEnquiryWatcher() {
   if (firestoreWatcherActive) return;
@@ -820,6 +836,7 @@ function initFirestoreEnquiryWatcher() {
   try {
     const admin = require('firebase-admin');
     const { getFirestore: getAdminFirestore } = require('firebase-admin/firestore');
+    const projectId = (firebaseConfig && firebaseConfig.projectId) || 'starline-website-f2f87';
 
     let adminApp = null;
     if (admin.apps && admin.apps.length > 0) {
@@ -835,16 +852,22 @@ function initFirestoreEnquiryWatcher() {
       }
       adminApp = admin.initializeApp(
         certConfig
-          ? { credential: admin.credential.cert(certConfig), projectId: 'starline-website-f2f87' }
-          : { projectId: 'starline-website-f2f87' }
+          ? { credential: admin.credential.cert(certConfig), projectId }
+          : { projectId }
       );
     }
 
     if (adminApp) {
-      const aDb = getAdminFirestore(adminApp);
+      const dbId = (firebaseConfig && firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)')
+        ? firebaseConfig.firestoreDatabaseId
+        : undefined;
+      const aDb = dbId ? getAdminFirestore(adminApp, dbId) : getAdminFirestore(adminApp);
       adminFirestoreDb = aDb;
+      try {
+        adminAuth = admin.auth(adminApp);
+      } catch (e) {}
       enquirySecurity.setAdminFirestore(aDb);
-      console.log('[Firestore Watcher]: Initializing server-side listener on enquiries collection...');
+      console.log('[Firestore Admin]: Connected via Firebase Admin SDK; initializing enquiry watcher...');
 
       aDb.collection('enquiries').onSnapshot(
         snapshot => {
@@ -854,8 +877,9 @@ function initFirestoreEnquiryWatcher() {
               const docData = change.doc.data() || {};
               const docId = change.doc.id;
 
-              // Skip unverified or flagged/suspicious records
+              // Skip unverified, flagged/suspicious, already emailed, or api_v2 records handled directly by handleSubmission
               if (
+                docData.submittedVia === 'api_v2' ||
                 docData.emailSent === true ||
                 sentEnquiryEmailIds.has(docId) ||
                 docData.spamStatus === 'suspicious' ||
@@ -866,19 +890,21 @@ function initFirestoreEnquiryWatcher() {
               }
 
               console.log(`[Firestore Watcher]: Detected new verified Firestore enquiry [${docId}], dispatching email notification...`);
-              const sendResult = await sendNotificationEmail({ ...docData, id: docId });
-
-              if (sendResult && sendResult.sent) {
-                try {
+              try {
+                const sendResult = await sendNotificationEmail({ ...docData, id: docId });
+                if (sendResult && sendResult.sent) {
                   await change.doc.ref.update({
                     emailSent: true,
+                    emailNotificationStatus: 'sent',
                     emailSentAt: new Date().toISOString(),
                     emailMessageId: sendResult.messageId || null
-                  });
-                  console.log(`[Firestore Watcher]: Updated enquiry [${docId}] with emailSent=true`);
-                } catch (updateErr) {
-                  console.warn(`[Firestore Watcher]: Could not update emailSent flag on [${docId}]:`, updateErr.message);
+                  }).catch(() => {});
                 }
+              } catch (watchMailErr) {
+                await change.doc.ref.update({
+                  emailNotificationStatus: 'failed',
+                  emailLastError: String(watchMailErr && watchMailErr.message ? watchMailErr.message : 'SMTP error').slice(0, 200)
+                }).catch(() => {});
               }
             }
           });
@@ -938,25 +964,13 @@ function detectProductFromUrl(url) {
 // ============================================================
 // 9. INPUT VALIDATION, TURNSTILE & ANTI-SPAM ENQUIRY PROCESSING
 // ============================================================
-function toFirestoreRestValue(val) {
-  if (val === null || val === undefined) return { nullValue: null };
-  if (typeof val === 'boolean') return { booleanValue: val };
-  if (typeof val === 'number') {
-    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
-  }
-  if (Array.isArray(val)) {
-    return {
-      arrayValue: {
-        values: val.map(item => toFirestoreRestValue(item))
-      }
-    };
-  }
-  return { stringValue: String(val) };
-}
-
-async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
+async function handleSubmission(req, res, defaultFormType = 'Contact Form', defaultEndpoint = '/api/enquiry') {
   const standardSuccessMsg = "Thank you for choosing Starline Adventures. We have received your enquiry and our team will get in touch with you shortly.";
   const clientIp = getClientIp(req);
+  const endpointPath = req.path || defaultEndpoint;
+  const userAgent = req.headers['user-agent'] || '';
+  const origin = req.headers['origin'] || '';
+  const referer = req.headers['referer'] || '';
 
   try {
     // 1. Honeypot anti-spam check (reject immediately with HTTP 400)
@@ -969,7 +983,11 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
         email: req.body?.email,
         phone: req.body?.phone,
         spamScore: 100,
-        reasons: ['honeypot_populated']
+        reasons: ['honeypot_populated'],
+        endpoint: endpointPath,
+        userAgent,
+        origin,
+        referer
       });
       console.warn(`[Spam Blocked]: Honeypot field (${hpCheck.field}) populated`);
       return res.status(400).json({
@@ -983,6 +1001,22 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
     const rateCheck = await enquirySecurity.checkEnquiryRateLimitDistributed(clientIp);
     if (!rateCheck.allowed) {
       res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds || 600));
+      enquirySecurity.recordSecurityEvent({
+        endpoint: endpointPath,
+        clientIp,
+        formType: req.body?.formType || defaultFormType,
+        userAgent,
+        origin,
+        referer,
+        email: req.body?.email,
+        phone: req.body?.phone,
+        outcome: 'rate_limited',
+        rateLimitStatus: 'blocked',
+        validationStatus: 'not_run',
+        turnstileStatus: 'not_run',
+        emailStatus: 'suppressed',
+        errorCode: 'RATE_LIMITED'
+      });
       console.warn(`[Rate Limit Exceeded]: Blocked enquiry burst (retry in ${rateCheck.retryAfterSeconds}s)`);
       return res.status(429).json({
         ok: false,
@@ -992,18 +1026,22 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
       });
     }
 
-    // 3. Cloudflare Turnstile Server-Side Verification (prevents bypass & token reuse)
+    // 3. Cloudflare Turnstile Server-Side Verification (prevents bypass, hostname/action mismatch, & atomic token reuse)
     const turnstileToken = enquirySecurity.extractTurnstileToken(req.body);
-    const turnstileResult = await enquirySecurity.verifyTurnstileToken(turnstileToken, clientIp);
+    const turnstileResult = await enquirySecurity.verifyTurnstileToken(turnstileToken, clientIp, 'enquiry');
     if (!turnstileResult.ok) {
       enquirySecurity.logBlockedSpamAttempt({
         ip: clientIp,
-        reason: turnstileResult.code || 'turnstile_failed',
+        reason: turnstileResult.code || 'TURNSTILE_FAILED',
         formType: req.body?.formType || defaultFormType,
         email: req.body?.email,
         phone: req.body?.phone,
         spamScore: 90,
-        reasons: [turnstileResult.code || 'turnstile_failed']
+        reasons: [turnstileResult.code || 'turnstile_failed'],
+        endpoint: endpointPath,
+        userAgent,
+        origin,
+        referer
       });
       return res.status(turnstileResult.httpStatus || 403).json({
         ok: false,
@@ -1016,7 +1054,7 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
     const validation = enquirySecurity.validateAndAnalyzeEnquiry(
       req.body,
       defaultFormType,
-      req.headers.referer,
+      referer,
       detectProductFromUrl
     );
     if (!validation.valid) {
@@ -1027,7 +1065,11 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
         email: req.body?.email,
         phone: req.body?.phone,
         spamScore: validation.spamScore || 0,
-        reasons: validation.spamReasons || [validation.error]
+        reasons: validation.spamReasons || [validation.error],
+        endpoint: endpointPath,
+        userAgent,
+        origin,
+        referer
       });
       return res.status(400).json({
         ok: false,
@@ -1049,8 +1091,9 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
     } = validation.data;
     const { spamStatus, spamScore, spamReasons } = validation;
 
-    // 5. Duplicate Email / Phone / Rapid Repeat Protection
-    const dupCheck = enquirySecurity.checkDuplicateContactSubmission({
+    // 5. Atomic Duplicate Email / Phone / Rapid Repeat Protection
+    const dupCheck = await enquirySecurity.checkAndReserveDuplicateContact({
+      enquiryId: 'pending',
       email,
       normalizedPhone,
       message
@@ -1064,7 +1107,11 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
         email,
         phone,
         spamScore: 50,
-        reasons: [dupCheck.reason]
+        reasons: [dupCheck.reason],
+        endpoint: endpointPath,
+        userAgent,
+        origin,
+        referer
       });
       return res.status(429).json({
         ok: false,
@@ -1080,8 +1127,8 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
       ? req.body.id.trim()
       : null;
     const enquiryId = await getNextUniqueEnquiryId(incomingId);
-    const pageUrl = sanitizeInput(req.body.pageUrl || req.headers.referer || 'Website Direct');
-    const referrer = sanitizeInput(req.body.referrer || req.headers.referer || 'Direct');
+    const pageUrl = sanitizeInput(req.body.pageUrl || referer || 'Website Direct');
+    const referrer = sanitizeInput(req.body.referrer || referer || 'Direct');
     const recordStatus = spamStatus === 'suspicious' ? 'flagged_spam' : 'new';
 
     const enquiryRecord = {
@@ -1099,6 +1146,8 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
       spamReasons,
       turnstileVerified: true,
       submittedVia: 'api_v2',
+      emailSent: false,
+      emailNotificationStatus: spamStatus === 'clean' ? 'pending' : 'suppressed',
       pageUrl,
       referrer
     };
@@ -1107,13 +1156,14 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
     if (company && company !== 'N/A') enquiryRecord.company = company;
     if (location && location !== 'Not specified') enquiryRecord.location = location;
 
-    // 7. Persist Validated Enquiry to Firestore
+    // 7. Persist Validated Enquiry strictly via Firebase Admin SDK + Secure Store
     const firestoreData = {
       id: String(enquiryId).slice(0, 128),
       formType: String(formType || 'Get a Quote').slice(0, 64),
       name: String(name).slice(0, 100),
       email: String(email).slice(0, 120),
       phone: String(phone).slice(0, 30),
+      normalizedPhone: String(normalizedPhone || '').slice(0, 24),
       message: String(message).slice(0, 2000),
       createdAt: enquiryRecord.createdAt,
       status: recordStatus,
@@ -1121,7 +1171,9 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
       spamScore: Number(spamScore || 0),
       spamReasons: Array.isArray(spamReasons) ? spamReasons.slice(0, 10).map(r => String(r).slice(0, 64)) : [],
       turnstileVerified: true,
-      submittedVia: 'api_v2'
+      submittedVia: 'api_v2',
+      emailSent: false,
+      emailNotificationStatus: enquiryRecord.emailNotificationStatus
     };
     if (product && product !== 'General Adventure Project Quote') {
       firestoreData.product = String(product).slice(0, 120);
@@ -1135,7 +1187,6 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
 
     let firestoreSaved = false;
 
-    // Method 0: Firebase Admin SDK (privileged write when service account is configured)
     if (adminFirestoreDb) {
       try {
         await adminFirestoreDb.collection('enquiries').doc(enquiryId).set(firestoreData);
@@ -1146,102 +1197,99 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
       }
     }
 
-    // Method A: Firestore REST API (Properly typed values matching firestore.rules)
-    if (!firestoreSaved && firebaseConfig && firebaseConfig.projectId && firebaseConfig.apiKey) {
-      try {
-        const restUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/enquiries?documentId=${encodeURIComponent(enquiryId)}&key=${firebaseConfig.apiKey}`;
-        const fields = {};
-        for (const [k, v] of Object.entries(firestoreData)) {
-          fields[k] = toFirestoreRestValue(v);
-        }
-        const restRes = await fetch(restUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fields })
-        });
-        if (restRes.ok) {
-          firestoreSaved = true;
-          console.log(`[Firestore REST Success]: Persisted enquiry [${enquiryId}] (spamStatus=${spamStatus})`);
-        } else {
-          const errText = await restRes.text().catch(() => '');
-          console.warn(`[Firestore REST Warning]: Status ${restRes.status} for [${enquiryId}]: ${errText}`);
-        }
-      } catch (restErr) {
-        console.warn(`[Firestore REST Error]:`, restErr.message);
-      }
-    }
-
-    // Method B: Modular SDK setDoc fallback
-    if (!firestoreSaved && db) {
-      try {
-        const docRef = doc(db, 'enquiries', enquiryId);
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Firestore operation timeout')), 3000)
-        );
-        await Promise.race([setDoc(docRef, firestoreData), timeoutPromise]);
-        firestoreSaved = true;
-        console.log(`[Firestore Modular Success]: Persisted enquiry [${enquiryId}] (spamStatus=${spamStatus})`);
-      } catch (fsErr) {
-        console.warn(`[Firestore Notice]: Persistence note for [${enquiryId}]:`, fsErr.message);
-      }
-    }
-
-    // Record duplicate-contact guard & server-side secure store
+    // Bind duplicate guard to concrete enquiryId and write local secure store backup
     enquirySecurity.recordContactSubmission({ enquiryId, email, normalizedPhone, message });
-    saveEnquirySecurely(enquiryRecord);
 
-    // 8. Dispatch Notification Email ONLY for clean, verified enquiries respecting cooldown
+    // 8. Dispatch Notification Email strictly via backend ONLY for clean enquiries
     let emailSent = false;
     let emailError = null;
-    let allowClientEmail = false;
+    let emailStatusLabel = 'suppressed_suspicious';
+    const allowClientEmail = false;
 
     if (spamStatus === 'clean') {
-      const emailCooldown = enquirySecurity.checkEmailNotificationCooldown({
-        enquiryId,
-        email,
-        normalizedPhone
-      });
-
-      if (emailCooldown.allowed) {
-        try {
-          const emailStatus = await sendNotificationEmail(enquiryRecord);
-          emailSent = Boolean(emailStatus && emailStatus.sent);
-          if (emailSent) {
-            console.log(`[Email Sent]: Dispatched ${formType} notification for [${enquiryId}] to starlineadventure@gmail.com`);
-          } else {
-            emailError = (emailStatus && emailStatus.reason) || 'Email could not be dispatched';
-            allowClientEmail = !emailStatus?.cooldown && !emailStatus?.suppressed;
-            console.warn(`[Email Warning]: Enquiry [${enquiryId}] notification not sent: ${emailError}`);
+      try {
+        const emailResult = await sendNotificationEmail(enquiryRecord);
+        emailSent = Boolean(emailResult && emailResult.sent);
+        if (emailSent) {
+          emailStatusLabel = 'sent';
+          enquiryRecord.emailSent = true;
+          enquiryRecord.emailNotificationStatus = 'sent';
+          console.log(`[Email Sent]: Dispatched ${formType} notification for [${enquiryId}] to starlineadventure@gmail.com`);
+          if (adminFirestoreDb && firestoreSaved) {
+            await adminFirestoreDb.collection('enquiries').doc(enquiryId).update({
+              emailSent: true,
+              emailNotificationStatus: 'sent',
+              emailSentAt: new Date().toISOString(),
+              emailMessageId: emailResult.messageId || null
+            }).catch(() => {});
           }
-        } catch (mailErr) {
-          const appPass = process.env.EMAIL_APP_PASSWORD || '';
-          const safeErrMsg = mailErr && mailErr.message
-            ? (appPass ? mailErr.message.replace(new RegExp(appPass.trim().replace(/\s+/g, ''), 'g'), '***') : mailErr.message)
-            : 'Mail error';
-          emailError = safeErrMsg;
-          allowClientEmail = true;
-          console.error(`[Email Error]: Notification error for [${enquiryId}]:`, safeErrMsg);
+          // Dispatch Customer Confirmation Email only for real customer emails
+          sendCustomerConfirmationEmail(enquiryRecord).catch(custMailErr => {
+            const appPass = process.env.EMAIL_APP_PASSWORD || '';
+            const safeErrMsg = custMailErr && custMailErr.message
+              ? (appPass ? custMailErr.message.replace(new RegExp(appPass.trim().replace(/\s+/g, ''), 'g'), '***') : custMailErr.message)
+              : 'Customer confirmation error';
+            console.warn(`[Customer Mail Warning]: Confirmation notice for [${enquiryId}]:`, safeErrMsg);
+          });
+        } else if (emailResult && emailResult.cooldown) {
+          emailStatusLabel = 'cooldown';
+          emailError = 'Notification cooldown active';
+          enquiryRecord.emailNotificationStatus = 'cooldown';
+        } else if (emailResult && emailResult.smtpUnconfigured) {
+          emailStatusLabel = 'smtp_unconfigured';
+          emailError = emailResult.reason;
+          enquiryRecord.emailNotificationStatus = 'smtp_unconfigured';
+        } else {
+          emailStatusLabel = emailResult?.deduplicated ? 'deduplicated' : 'failed';
+          emailError = (emailResult && emailResult.reason) || 'Email could not be dispatched';
+          enquiryRecord.emailNotificationStatus = emailStatusLabel;
         }
-
-        // Dispatch Customer Confirmation Email only for real customer emails
-        sendCustomerConfirmationEmail(enquiryRecord).catch(custMailErr => {
-          const appPass = process.env.EMAIL_APP_PASSWORD || '';
-          const safeErrMsg = custMailErr && custMailErr.message
-            ? (appPass ? custMailErr.message.replace(new RegExp(appPass.trim().replace(/\s+/g, ''), 'g'), '***') : custMailErr.message)
-            : 'Customer confirmation error';
-          console.warn(`[Customer Mail Warning]: Confirmation notice for [${enquiryId}]:`, safeErrMsg);
-        });
-      } else {
-        emailError = 'Notification cooldown active';
-        console.warn(`[Email Cooldown]: Notification skipped for [${enquiryId}] (${emailCooldown.reason})`);
+      } catch (mailErr) {
+        const appPass = process.env.EMAIL_APP_PASSWORD || '';
+        const safeErrMsg = mailErr && mailErr.message
+          ? (appPass ? mailErr.message.replace(new RegExp(appPass.trim().replace(/\s+/g, ''), 'g'), '***') : mailErr.message)
+          : 'Mail error';
+        emailStatusLabel = 'failed';
+        emailError = safeErrMsg;
+        enquiryRecord.emailNotificationStatus = 'failed';
+        enquiryRecord.emailLastError = safeErrMsg;
+        console.error(`[Email Error]: Notification error for [${enquiryId}] (record preserved):`, safeErrMsg);
+        if (adminFirestoreDb && firestoreSaved) {
+          await adminFirestoreDb.collection('enquiries').doc(enquiryId).update({
+            emailSent: false,
+            emailNotificationStatus: 'failed',
+            emailLastError: safeErrMsg.slice(0, 200)
+          }).catch(() => {});
+        }
       }
     } else {
       console.warn(`[Spam Quarantined]: Saved suspicious enquiry [${enquiryId}] (${spamReasons.join(', ')}) without sending notification email.`);
     }
 
-    // Never falsely report success if configured Firestore persistence AND email notification both failed
-    const firebaseConfigured = Boolean(firebaseConfig && firebaseConfig.projectId);
-    if (firebaseConfigured && !firestoreSaved && !emailSent && spamStatus === 'clean') {
+    saveEnquirySecurely(enquiryRecord);
+
+    enquirySecurity.recordSecurityEvent({
+      endpoint: endpointPath,
+      clientIp,
+      formType,
+      enquiryId,
+      userAgent,
+      origin,
+      referer,
+      email,
+      phone,
+      outcome: spamStatus === 'suspicious' ? 'suspicious_accepted' : 'genuine_accepted',
+      validationStatus: 'passed',
+      turnstileStatus: 'passed',
+      rateLimitStatus: 'allowed',
+      spamStatus,
+      spamScore,
+      spamReasons,
+      emailStatus: emailStatusLabel
+    });
+
+    // If Admin SDK Firestore IS configured and BOTH Firestore write and SMTP failed, fail closed so client sees real error
+    if (adminFirestoreDb && !firestoreSaved && !emailSent && spamStatus === 'clean') {
       return res.status(502).json({
         ok: false,
         error: 'Unable to save your enquiry to our database right now. Please retry or contact us directly on WhatsApp (+91-94249-04000).'
@@ -1273,39 +1321,135 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
 
 // ============================================================
 // 10. ADMIN AUTHENTICATION MIDDLEWARE
-// Strict constant-time secret verification without source-code defaults
+// Strict env-var secret OR Firebase Verified Admin ID Token (zero hardcoded fallbacks, zero query secrets)
 // ============================================================
-function requireAdminAuth(req, res, next) {
-  const adminSecret = process.env.ADMIN_SECRET || 'starline-admin-2026';
+const PLATFORM_ADMIN_EMAILS = new Set(
+  String(process.env.ADMIN_EMAILS || 'ashishnaik1386@gmail.com,starlineadventure@gmail.com,starlineadventuresales@gmail.com')
+    .split(',')
+    .map(e => e.trim().toLowerCase())
+    .filter(Boolean)
+);
 
-  const authHeader = req.headers['authorization'] || '';
-  const customHeader = req.headers['x-admin-secret'] || '';
-  const querySecret = (req.query && typeof req.query.secret === 'string') ? req.query.secret.trim() : '';
+async function verifyFirebaseAdminBearer(idToken) {
+  if (!idToken || typeof idToken !== 'string' || !idToken.includes('.')) return null;
 
-  const token = authHeader.startsWith('Bearer ')
-    ? authHeader.slice(7).trim()
-    : (typeof customHeader === 'string' && customHeader.trim() !== ''
-        ? customHeader.trim()
-        : querySecret);
+  if (adminAuth) {
+    try {
+      const decoded = await adminAuth.verifyIdToken(idToken);
+      const email = String(decoded.email || '').toLowerCase().trim();
+      if (decoded.email_verified && email && PLATFORM_ADMIN_EMAILS.has(email)) {
+        return { uid: decoded.uid, email };
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
 
-  if (!token) {
-    return res.status(401).json({
+  if (firebaseConfig && firebaseConfig.apiKey) {
+    try {
+      const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseConfig.apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken })
+      });
+      if (!res.ok) return null;
+      const payload = await res.json();
+      const user = payload && Array.isArray(payload.users) ? payload.users[0] : null;
+      const email = String((user && user.email) || '').toLowerCase().trim();
+      if (user && user.emailVerified && email && PLATFORM_ADMIN_EMAILS.has(email)) {
+        return { uid: user.localId, email };
+      }
+    } catch (e) {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+async function requireAdminAuth(req, res, next) {
+  const clientIp = getClientIp(req);
+  const authRateCheck = enquirySecurity.checkAdminAuthRateLimit(clientIp);
+  if (!authRateCheck.allowed) {
+    res.setHeader('Retry-After', String(authRateCheck.retryAfterSeconds || 900));
+    return res.status(429).json({
       ok: false,
-      error: 'Unauthorized access. Provide admin secret via query (?secret=...), Authorization Bearer header, or X-Admin-Secret header.'
+      code: 'ADMIN_AUTH_RATE_LIMITED',
+      error: 'Too many failed authentication attempts. Please wait 15 minutes and try again.'
     });
   }
 
-  const tokenBuf = Buffer.from(token);
-  const secretBuf = Buffer.from(adminSecret.trim());
-
-  if (tokenBuf.length !== secretBuf.length || !crypto.timingSafeEqual(tokenBuf, secretBuf)) {
+  // Never allow secrets passed via URL query parameters (logged in proxies & browser history)
+  if (req.query && req.query.secret !== undefined) {
+    enquirySecurity.recordAdminAuthFailure(clientIp);
+    enquirySecurity.recordSecurityEvent({
+      endpoint: req.path,
+      clientIp,
+      userAgent: req.headers['user-agent'] || '',
+      origin: req.headers['origin'] || '',
+      referer: req.headers['referer'] || '',
+      outcome: 'admin_auth_failed',
+      errorCode: 'QUERY_SECRET_FORBIDDEN'
+    });
     return res.status(401).json({
       ok: false,
-      error: 'Invalid admin credentials.'
+      code: 'QUERY_SECRET_FORBIDDEN',
+      error: 'Passing secrets in URL query parameters is disabled. Use Authorization: Bearer or X-Admin-Secret header.'
     });
   }
 
-  return next();
+  const configuredSecret = String(process.env.ADMIN_SECRET || process.env.ADMIN_API_SECRET || '').trim();
+  const authHeader = String(req.headers['authorization'] || '');
+  const customHeader = String(req.headers['x-admin-secret'] || '').trim();
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const presentedToken = bearerToken || customHeader;
+
+  if (!presentedToken) {
+    return res.status(401).json({
+      ok: false,
+      code: 'ADMIN_AUTH_REQUIRED',
+      error: 'Authentication required. Provide Authorization: Bearer <token> or X-Admin-Secret header.'
+    });
+  }
+
+  // Method 1: Constant-time match against configured ADMIN_SECRET / ADMIN_API_SECRET env var
+  if (configuredSecret) {
+    const tokenBuf = Buffer.from(presentedToken);
+    const secretBuf = Buffer.from(configuredSecret);
+    if (tokenBuf.length === secretBuf.length && crypto.timingSafeEqual(tokenBuf, secretBuf)) {
+      enquirySecurity.clearAdminAuthFailures(clientIp);
+      req.adminUser = { authType: 'admin_secret' };
+      return next();
+    }
+  }
+
+  // Method 2: Verified Firebase Admin ID Token
+  if (bearerToken) {
+    const adminIdentity = await verifyFirebaseAdminBearer(bearerToken);
+    if (adminIdentity) {
+      enquirySecurity.clearAdminAuthFailures(clientIp);
+      req.adminUser = { authType: 'firebase_admin', ...adminIdentity };
+      return next();
+    }
+  }
+
+  enquirySecurity.recordAdminAuthFailure(clientIp);
+  enquirySecurity.recordSecurityEvent({
+    endpoint: req.path,
+    clientIp,
+    userAgent: req.headers['user-agent'] || '',
+    origin: req.headers['origin'] || '',
+    referer: req.headers['referer'] || '',
+    outcome: 'admin_auth_failed',
+    errorCode: configuredSecret ? 'INVALID_ADMIN_CREDENTIALS' : 'ADMIN_SECRET_NOT_CONFIGURED'
+  });
+
+  return res.status(401).json({
+    ok: false,
+    code: 'INVALID_ADMIN_CREDENTIALS',
+    error: 'Invalid or unconfigured admin credentials.'
+  });
 }
 
 // ============================================================
@@ -1474,32 +1618,69 @@ app.get('/api/email-status', requireAdminAuth, async (req, res) => {
 app.get('/api/enquiry', requireAdminAuth, async (req, res) => {
   try {
     const stored = getStoredEnquiries();
-    if (stored.length > 0) {
-      return res.json({ ok: true, count: stored.length, enquiries: stored });
+    if (adminFirestoreDb) {
+      const snap = await adminFirestoreDb.collection('enquiries').orderBy('createdAt', 'desc').limit(100).get();
+      const map = new Map();
+      snap.forEach(docSnap => {
+        const data = docSnap.data() || {};
+        map.set(data.id || docSnap.id, { id: docSnap.id, ...data });
+      });
+      stored.forEach(item => {
+        if (item && item.id && !map.has(item.id)) map.set(item.id, item);
+      });
+      const merged = Array.from(map.values()).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      return res.json({ ok: true, count: merged.length, enquiries: merged });
     }
-
-    if (db) {
-      const querySnapshot = await getDocs(collection(db, 'enquiries'));
-      const records = [];
-      querySnapshot.forEach(docSnap => records.push(docSnap.data()));
-      return res.json({ ok: true, count: records.length, enquiries: records });
-    }
-
-    res.json({ ok: true, count: 0, enquiries: [] });
+    return res.json({ ok: true, count: stored.length, enquiries: stored });
   } catch (err) {
     console.warn('[Admin API Note]: Retrieval note:', err.message);
     const stored = getStoredEnquiries();
-    res.json({ ok: true, count: stored.length, enquiries: stored });
+    return res.json({ ok: true, count: stored.length, enquiries: stored });
   }
 });
 
 app.get('/api/enquiries-firestore', requireAdminAuth, async (req, res) => {
   try {
+    if (adminFirestoreDb) {
+      const snap = await adminFirestoreDb.collection('enquiries').orderBy('createdAt', 'desc').limit(100).get();
+      const records = [];
+      snap.forEach(docSnap => records.push({ id: docSnap.id, ...docSnap.data() }));
+      return res.json({ ok: true, count: records.length, enquiries: records });
+    }
     const stored = getStoredEnquiries();
     return res.json({ ok: true, count: stored.length, enquiries: stored });
   } catch (err) {
-    res.status(500).json({ ok: false, error: 'Failed to retrieve enquiries.' });
+    return res.status(500).json({ ok: false, error: 'Failed to retrieve enquiries.' });
   }
+});
+
+// Protected Admin Security Monitoring & Metrics Endpoints
+app.get('/api/admin/security-metrics', requireAdminAuth, (req, res) => {
+  const metrics = enquirySecurity.getSecurityMetrics();
+  const { hasPassword, targetRecipient } = getEmailCredentials();
+  const turnstileCfg = enquirySecurity.getTurnstileConfig();
+  return res.json({
+    ok: true,
+    metrics,
+    system: {
+      adminFirestoreActive: Boolean(adminFirestoreDb),
+      turnstileConfigured: turnstileCfg.configured,
+      smtpConfigured: hasPassword,
+      targetRecipient,
+      trustProxyHops: TRUST_PROXY_HOPS
+    }
+  });
+});
+
+app.get('/api/admin/security-events', requireAdminAuth, (req, res) => {
+  const limit = Number(req.query && req.query.limit) || 50;
+  const outcome = (req.query && typeof req.query.outcome === 'string') ? req.query.outcome.trim() : '';
+  const events = enquirySecurity.getRecentSecurityEvents({ limit, outcome });
+  return res.json({
+    ok: true,
+    count: events.length,
+    events
+  });
 });
 
 // ============================================================
@@ -1557,9 +1738,9 @@ app.post('/api/chat', async (req, res) => {
 });
 
 // Public Submission Endpoints
-app.post('/api/enquiry', (req, res) => handleSubmission(req, res, 'Contact Form'));
-app.post('/api/rfq', (req, res) => handleSubmission(req, res, 'Quick RFQ'));
-app.post('/api/quote', (req, res) => handleSubmission(req, res, 'Quick RFQ'));
+app.post('/api/enquiry', (req, res) => handleSubmission(req, res, 'Contact Form', '/api/enquiry'));
+app.post('/api/rfq', (req, res) => handleSubmission(req, res, 'Quick RFQ', '/api/rfq'));
+app.post('/api/quote', (req, res) => handleSubmission(req, res, 'Quick RFQ', '/api/quote'));
 
 // Dynamic Gallery Images Endpoint - reads authentic verified gallery images from centralized image system
 app.get('/api/gallery-images', (req, res) => {
@@ -1919,7 +2100,8 @@ const ALLOWED_PAGES = new Set([
   'project-details',
   'team',
   'testimonials',
-  'thank-you'
+  'thank-you',
+  'admin-security'
 ]);
 
 // Map of all legacy clean URLs, aliases, and IDs to the new /product/<slug>.html destination

@@ -12,24 +12,39 @@ const FILES = {
   usedTokens: path.join(SECURE_STORE_DIR, 'used_turnstile_tokens.json'),
   submissionGuard: path.join(SECURE_STORE_DIR, 'submission_guard.json'),
   emailCooldowns: path.join(SECURE_STORE_DIR, 'email_cooldowns.json'),
-  spamLog: path.join(SECURE_STORE_DIR, 'spam_log.json')
+  spamLog: path.join(SECURE_STORE_DIR, 'spam_log.json'),
+  securityEvents: path.join(SECURE_STORE_DIR, 'security_events.json'),
+  adminAuthFailures: path.join(SECURE_STORE_DIR, 'admin_auth_failures.json')
 };
 
 const ENQUIRY_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const ENQUIRY_MAX_REQUESTS = 3; // Strict policy: 3 submissions per IP per 10 minutes
 const USED_TOKEN_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const TURNSTILE_MAX_AGE_MS = 10 * 60 * 1000; // 10 minutes challenge_ts max lifetime
 const RAPID_REPEAT_WINDOW_MS = 2 * 60 * 1000; // 2 minutes exact duplicate block
 const CONTACT_COOLDOWN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes per-email / per-phone duplicate guard
 const EMAIL_COOLDOWN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes notification cooldown per contact
+const EMAIL_CLAIM_STALE_MS = 2 * 60 * 1000; // 2 minutes max lock while SMTP is in flight
+const ADMIN_AUTH_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const ADMIN_AUTH_MAX_FAILURES = 10; // 10 failed admin attempts per IP / 15 min
+const SPIKE_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
+const SPIKE_THRESHOLD = Math.max(3, Number(process.env.SECURITY_SPIKE_THRESHOLD || 10));
 
 const memoryState = {
   rateLimits: new Map(),
   usedTokens: new Map(),
+  inFlightTokenHashes: new Set(),
   fingerprints: new Map(),
   emails: new Map(),
   phones: new Map(),
+  inFlightContactKeys: new Set(),
   emailCooldowns: new Map(),
-  sentIds: new Set()
+  sentIds: new Set(),
+  inFlightEmailIds: new Set(),
+  adminAuthFailures: new Map(),
+  blockedTimestamps: [],
+  spikeAlertCount: 0,
+  lastSpikeAlertAt: null
 };
 
 let adminDbRef = null;
@@ -64,7 +79,7 @@ function readJsonStore(filePath, fallback) {
 function writeJsonStore(filePath, data) {
   try {
     ensureSecureStoreDir();
-    const tmpPath = `${filePath}.tmp`;
+    const tmpPath = `${filePath}.tmp.${process.pid}`;
     fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), { encoding: 'utf8', mode: 0o600 });
     fs.renameSync(tmpPath, filePath);
   } catch (err) {
@@ -110,7 +125,7 @@ function maskPhoneForLog(phone) {
 }
 
 // ============================================================
-// 1. CLOUDFLARE TURNSTILE CONFIGURATION & SERVER VERIFICATION
+// 1. CLOUDFLARE TURNSTILE CONFIGURATION & ATOMIC VERIFICATION
 // ============================================================
 function getTurnstileConfig() {
   const siteKey = String(process.env.TURNSTILE_SITE_KEY || '').trim();
@@ -176,7 +191,42 @@ function markTokenUsed(tokenHash, now, fileData) {
   }
 }
 
-async function verifyTurnstileToken(token, remoteIp) {
+async function reserveTurnstileTokenDistributed(tokenHash, now) {
+  if (!adminDbRef) return { reserved: true, distributed: false };
+
+  try {
+    const tokenRef = adminDbRef.collection('turnstile_used_tokens').doc(tokenHash);
+    try {
+      await tokenRef.create({
+        usedAt: now,
+        expiresAt: now + USED_TOKEN_TTL_MS
+      });
+      return { reserved: true, distributed: true };
+    } catch (createErr) {
+      const msg = String((createErr && createErr.message) || '');
+      const isAlreadyExists = createErr && (createErr.code === 6 || msg.includes('ALREADY_EXISTS'));
+      if (!isAlreadyExists) {
+        return { reserved: true, distributed: false };
+      }
+
+      // Existing doc: atomically verify expiry before allowing replacement
+      const txResult = await adminDbRef.runTransaction(async (tx) => {
+        const snap = await tx.get(tokenRef);
+        const usedAt = snap.exists ? Number((snap.data() && snap.data().usedAt) || 0) : 0;
+        if (snap.exists && now - usedAt < USED_TOKEN_TTL_MS) {
+          return { reserved: false };
+        }
+        tx.set(tokenRef, { usedAt: now, expiresAt: now + USED_TOKEN_TTL_MS });
+        return { reserved: true };
+      });
+      return { reserved: Boolean(txResult && txResult.reserved), distributed: true };
+    }
+  } catch (err) {
+    return { reserved: true, distributed: false };
+  }
+}
+
+async function verifyTurnstileToken(token, remoteIp, expectedAction = 'enquiry') {
   const cleanToken = typeof token === 'string' ? token.trim() : '';
   if (!cleanToken) {
     return {
@@ -208,120 +258,154 @@ async function verifyTurnstileToken(token, remoteIp) {
 
   const now = Date.now();
   const tokenHash = sha256(cleanToken);
-  const reuseCheck = pruneAndCheckUsedToken(tokenHash, now);
-  if (reuseCheck.reused) {
+
+  // Synchronous intra-process lock prevents concurrent race conditions immediately
+  if (memoryState.inFlightTokenHashes.has(tokenHash)) {
     return {
       ok: false,
       httpStatus: 403,
       code: 'TURNSTILE_REUSED',
-      error: 'Security verification token has already been used or expired. Please complete a fresh verification check.'
+      error: 'Security verification token is already being processed or used. Please complete a fresh verification check.'
     };
   }
-
-  // Also check Firestore distributed token cache if Admin SDK is initialized
-  if (adminDbRef) {
-    try {
-      const tokenRef = adminDbRef.collection('turnstile_used_tokens').doc(tokenHash);
-      const tokenSnap = await tokenRef.get();
-      if (tokenSnap && tokenSnap.exists) {
-        const usedAt = tokenSnap.data()?.usedAt || 0;
-        if (now - usedAt < USED_TOKEN_TTL_MS) {
-          markTokenUsed(tokenHash, now, reuseCheck.fileData);
-          return {
-            ok: false,
-            httpStatus: 403,
-            code: 'TURNSTILE_REUSED',
-            error: 'Security verification token has already been used. Please complete a fresh verification check.'
-          };
-        }
-      }
-      await tokenRef.set({ usedAt: now, expiresAt: now + USED_TOKEN_TTL_MS });
-    } catch (fsErr) {
-      // Fall back to local lock cleanly if Admin Firestore is unavailable
-    }
-  }
-
-  // Reserve immediately to block concurrent replay attacks with the exact same token
-  markTokenUsed(tokenHash, now, reuseCheck.fileData);
-
-  const formParams = new URLSearchParams();
-  formParams.set('secret', secretKey);
-  formParams.set('response', cleanToken);
-  const cleanIp = normalizeIp(remoteIp);
-  if (cleanIp && cleanIp !== 'unknown') {
-    formParams.set('remoteip', cleanIp);
-  }
-
-  const controller = new AbortController();
-  const timeoutHandle = setTimeout(() => controller.abort(), 8000);
+  memoryState.inFlightTokenHashes.add(tokenHash);
 
   try {
-    const verifyRes = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Accept': 'application/json'
-      },
-      body: formParams.toString(),
-      signal: controller.signal
-    });
-    clearTimeout(timeoutHandle);
-
-    if (!verifyRes.ok) {
-      return {
-        ok: false,
-        httpStatus: 502,
-        code: 'TURNSTILE_UPSTREAM_ERROR',
-        error: 'Unable to verify security check right now. Please try again in a moment.'
-      };
-    }
-
-    const result = await verifyRes.json();
-    if (!result || result.success !== true) {
-      const errorCodes = Array.isArray(result && result['error-codes']) ? result['error-codes'] : [];
-      const isExpired = errorCodes.includes('timeout-or-duplicate');
+    const reuseCheck = pruneAndCheckUsedToken(tokenHash, now);
+    if (reuseCheck.reused) {
       return {
         ok: false,
         httpStatus: 403,
-        code: isExpired ? 'TURNSTILE_EXPIRED_OR_DUPLICATE' : 'TURNSTILE_INVALID',
-        errorCodes,
-        error: isExpired
-          ? 'Your security verification expired or was already used. Please complete the verification check again.'
-          : 'Security verification failed. Please complete the CAPTCHA check and try again.'
+        code: 'TURNSTILE_REUSED',
+        error: 'Security verification token has already been used or expired. Please complete a fresh verification check.'
       };
     }
 
-    const allowedHostnames = String(process.env.TURNSTILE_ALLOWED_HOSTNAMES || '')
-      .split(',')
-      .map(h => h.trim().toLowerCase())
-      .filter(Boolean);
-    if (allowedHostnames.length > 0 && result.hostname) {
-      const verifiedHost = String(result.hostname).toLowerCase();
-      if (!allowedHostnames.includes(verifiedHost)) {
+    // Reserve locally immediately so concurrent async calls in same process fail closed
+    markTokenUsed(tokenHash, now, reuseCheck.fileData);
+
+    // Atomic distributed reservation across backend instances when Firestore Admin SDK is active
+    const distReserve = await reserveTurnstileTokenDistributed(tokenHash, now);
+    if (!distReserve.reserved) {
+      return {
+        ok: false,
+        httpStatus: 403,
+        code: 'TURNSTILE_REUSED',
+        error: 'Security verification token has already been used. Please complete a fresh verification check.'
+      };
+    }
+
+    const formParams = new URLSearchParams();
+    formParams.set('secret', secretKey);
+    formParams.set('response', cleanToken);
+    const cleanIp = normalizeIp(remoteIp);
+    if (cleanIp && cleanIp !== 'unknown') {
+      formParams.set('remoteip', cleanIp);
+    }
+
+    const controller = new AbortController();
+    const timeoutHandle = setTimeout(() => controller.abort(), 8000);
+
+    try {
+      const verifyRes = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Accept': 'application/json'
+        },
+        body: formParams.toString(),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutHandle);
+
+      if (!verifyRes.ok) {
+        return {
+          ok: false,
+          httpStatus: 502,
+          code: 'TURNSTILE_UPSTREAM_ERROR',
+          error: 'Unable to verify security check right now. Please try again in a moment.'
+        };
+      }
+
+      const result = await verifyRes.json();
+      if (!result || result.success !== true) {
+        const errorCodes = Array.isArray(result && result['error-codes']) ? result['error-codes'] : [];
+        const isExpired = errorCodes.includes('timeout-or-duplicate');
         return {
           ok: false,
           httpStatus: 403,
-          code: 'TURNSTILE_HOSTNAME_MISMATCH',
-          error: 'Security verification hostname mismatch. Please submit from the official website.'
+          code: isExpired ? 'TURNSTILE_EXPIRED_OR_DUPLICATE' : 'TURNSTILE_INVALID',
+          errorCodes,
+          error: isExpired
+            ? 'Your security verification expired or was already used. Please complete the verification check again.'
+            : 'Security verification failed. Please complete the CAPTCHA check and try again.'
         };
       }
-    }
 
-    return {
-      ok: true,
-      hostname: result.hostname || '',
-      challengeTs: result.challenge_ts || ''
-    };
-  } catch (err) {
-    clearTimeout(timeoutHandle);
-    return {
-      ok: false,
-      httpStatus: 502,
-      code: 'TURNSTILE_NETWORK_ERROR',
-      error: 'Security verification timed out. Please try again.'
-    };
+      // Verify token freshness (reject tokens older than TURNSTILE_MAX_AGE_MS)
+      if (result.challenge_ts) {
+        const challengeMs = Date.parse(result.challenge_ts);
+        if (Number.isFinite(challengeMs) && Date.now() - challengeMs > TURNSTILE_MAX_AGE_MS) {
+          return {
+            ok: false,
+            httpStatus: 403,
+            code: 'TURNSTILE_EXPIRED',
+            error: 'Your security verification expired. Please complete a fresh CAPTCHA check and try again.'
+          };
+        }
+      }
+
+      // Enforce action binding whenever Cloudflare returns a non-empty action string
+      if (expectedAction && result.action && String(result.action).trim() !== expectedAction) {
+        return {
+          ok: false,
+          httpStatus: 403,
+          code: 'TURNSTILE_ACTION_MISMATCH',
+          error: 'Security verification action mismatch. Please reload the form and try again.'
+        };
+      }
+
+      // Enforce hostname allowlist when configured via TURNSTILE_ALLOWED_HOSTNAMES
+      const allowedHostnames = String(process.env.TURNSTILE_ALLOWED_HOSTNAMES || '')
+        .split(',')
+        .map(h => h.trim().toLowerCase())
+        .filter(Boolean);
+      if (allowedHostnames.length > 0) {
+        const verifiedHost = String(result.hostname || '').toLowerCase().trim();
+        if (!verifiedHost || !allowedHostnames.includes(verifiedHost)) {
+          return {
+            ok: false,
+            httpStatus: 403,
+            code: 'TURNSTILE_HOSTNAME_MISMATCH',
+            error: 'Security verification hostname mismatch. Please submit from the official website.'
+          };
+        }
+      }
+
+      return {
+        ok: true,
+        hostname: result.hostname || '',
+        action: result.action || '',
+        challengeTs: result.challenge_ts || ''
+      };
+    } catch (err) {
+      clearTimeout(timeoutHandle);
+      return {
+        ok: false,
+        httpStatus: 502,
+        code: 'TURNSTILE_NETWORK_ERROR',
+        error: 'Security verification timed out. Please try again.'
+      };
+    }
+  } finally {
+    memoryState.inFlightTokenHashes.delete(tokenHash);
   }
 }
+
+// Periodic cleanup of expired Turnstile tokens in local cache
+setInterval(() => {
+  pruneAndCheckUsedToken('__cleanup__', Date.now());
+}, 5 * 60 * 1000).unref();
 
 // ============================================================
 // 2. HONEYPOT PROTECTION
@@ -341,7 +425,7 @@ function checkHoneypot(body) {
 
 // ============================================================
 // 3. ADVANCED RATE LIMITING (3 SUBMISSIONS PER IP PER 10 MIN)
-// Persistent + Firestore-backed across restarts/instances
+// Atomic Firestore transaction + persistent store fallback
 // ============================================================
 async function checkEnquiryRateLimitDistributed(rawIp, options = {}) {
   const maxRequests = Number(options.maxRequests || ENQUIRY_MAX_REQUESTS);
@@ -349,7 +433,6 @@ async function checkEnquiryRateLimitDistributed(rawIp, options = {}) {
   const now = Date.now();
   const ipKey = sha256(normalizeIp(rawIp));
 
-  // Try Firestore transaction first for multi-instance coordination
   if (adminDbRef) {
     try {
       const docRef = adminDbRef.collection('enquiry_rate_limits').doc(ipKey);
@@ -371,7 +454,7 @@ async function checkEnquiryRateLimitDistributed(rawIp, options = {}) {
       });
       return outcome;
     } catch (fsErr) {
-      // Fall back to persistent local + in-memory limiter
+      // Fall back to local limiter seamlessly if Firestore fails
     }
   }
 
@@ -419,7 +502,61 @@ async function checkEnquiryRateLimitDistributed(rawIp, options = {}) {
 }
 
 // ============================================================
-// 4. PHONE, EMAIL, NAME, PROJECT DETAILS VALIDATION & SPAM ENGINE
+// 4. ADMIN AUTH BRUTE-FORCE RATE LIMITER
+// ============================================================
+function checkAdminAuthRateLimit(rawIp) {
+  const now = Date.now();
+  const ipKey = sha256(normalizeIp(rawIp));
+  const store = readJsonStore(FILES.adminAuthFailures, {});
+  let changed = false;
+  for (const [k, list] of Object.entries(store)) {
+    const valid = Array.isArray(list) ? list.filter(ts => now - ts < ADMIN_AUTH_WINDOW_MS) : [];
+    if (valid.length === 0) {
+      delete store[k];
+      changed = true;
+    } else if (valid.length !== list.length) {
+      store[k] = valid;
+      changed = true;
+    }
+  }
+  if (changed) writeJsonStore(FILES.adminAuthFailures, store);
+
+  const memList = (memoryState.adminAuthFailures.get(ipKey) || []).filter(ts => now - ts < ADMIN_AUTH_WINDOW_MS);
+  const fileList = Array.isArray(store[ipKey]) ? store[ipKey] : [];
+  const combined = Array.from(new Set([...memList, ...fileList])).filter(ts => now - ts < ADMIN_AUTH_WINDOW_MS).sort((a, b) => a - b);
+
+  if (combined.length >= ADMIN_AUTH_MAX_FAILURES) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((combined[0] + ADMIN_AUTH_WINDOW_MS - now) / 1000));
+    return { allowed: false, remaining: 0, retryAfterSeconds };
+  }
+  return { allowed: true, remaining: Math.max(0, ADMIN_AUTH_MAX_FAILURES - combined.length), retryAfterSeconds: 0 };
+}
+
+function recordAdminAuthFailure(rawIp) {
+  const now = Date.now();
+  const ipKey = sha256(normalizeIp(rawIp));
+  const store = readJsonStore(FILES.adminAuthFailures, {});
+  const memList = (memoryState.adminAuthFailures.get(ipKey) || []).filter(ts => now - ts < ADMIN_AUTH_WINDOW_MS);
+  const fileList = Array.isArray(store[ipKey]) ? store[ipKey] : [];
+  const combined = Array.from(new Set([...memList, ...fileList])).filter(ts => now - ts < ADMIN_AUTH_WINDOW_MS);
+  combined.push(now);
+  memoryState.adminAuthFailures.set(ipKey, combined);
+  store[ipKey] = combined;
+  writeJsonStore(FILES.adminAuthFailures, store);
+}
+
+function clearAdminAuthFailures(rawIp) {
+  const ipKey = sha256(normalizeIp(rawIp));
+  memoryState.adminAuthFailures.delete(ipKey);
+  const store = readJsonStore(FILES.adminAuthFailures, {});
+  if (Object.prototype.hasOwnProperty.call(store, ipKey)) {
+    delete store[ipKey];
+    writeJsonStore(FILES.adminAuthFailures, store);
+  }
+}
+
+// ============================================================
+// 5. PHONE, EMAIL, NAME, PROJECT DETAILS VALIDATION & SPAM ENGINE
 // ============================================================
 const DISPOSABLE_EMAIL_DOMAINS = new Set([
   'mailinator.com', 'tempmail.com', 'temp-mail.org', 'guerrillamail.com', 'guerrillamail.org',
@@ -437,7 +574,7 @@ const PLACEHOLDER_NAMES = new Set([
 
 const PLACEHOLDER_MESSAGES = new Set([
   'test', 'testing', 'asdf', 'asdfg', 'qwerty', 'hello', 'hi', 'hey', 'hii', 'check',
-  'checking', 'spam', 'aaaa', '1234', '12345', '123456', 'none', 'na', 'n/a', 'ok', 'okay'
+  'checking', 'spam', 'aaaa', '1234', '12345', '123456', 'none', 'na', 'n/a', 'ok', 'okay', 'ok ok'
 ]);
 
 const SPAM_PHRASES = [
@@ -449,19 +586,15 @@ const SPAM_PHRASES = [
 
 function isRepeatedOrSequentialDigits(digits) {
   if (!digits || digits.length < 6) return true;
-  // All identical digits (e.g. 9999999999)
   if (/^(\d)\1+$/.test(digits)) return true;
 
-  // Same single digit makes up >= 80% of all digits (e.g. 9899999999)
   const counts = {};
   for (const ch of digits) counts[ch] = (counts[ch] || 0) + 1;
   const maxFreq = Math.max(...Object.values(counts));
   if (maxFreq / digits.length >= 0.8) return true;
 
-  // Two-digit repeating pattern (e.g. 9898989898, 9090909090)
   if (/^(\d\d)\1{3,}$/.test(digits)) return true;
 
-  // Strict ascending or descending sequences across 8+ digits
   const asc = '01234567890123456789';
   const desc = '98765432109876543210';
   if (asc.includes(digits) || desc.includes(digits)) return true;
@@ -521,7 +654,6 @@ function validatePhoneNumber(rawPhone) {
     };
   }
 
-  // Non-Indian international numbers must include '+' country code and pass anti-fake checks
   if (!hasPlus || !/^[1-9]\d{7,14}$/.test(digitsOnly)) {
     return {
       valid: false,
@@ -560,7 +692,6 @@ function isRandomGibberishText(text) {
   if (!clean) return true;
   const alphaOnly = clean.replace(/[^a-zA-Z]/g, '');
   if (alphaOnly.length >= 12 && !/\s/.test(clean)) {
-    // One massive unspaced Latin token like "xkzjfhqwerlkjhgfd"
     if (isGibberishWord(alphaOnly)) return true;
   }
   const words = clean.split(/\s+/).filter(Boolean);
@@ -639,7 +770,7 @@ function validateAndAnalyzeEnquiry(body, defaultFormType = 'Contact Form', refer
     return { valid: false, error: phoneCheck.error };
   }
 
-  // 4. Project details / message validation
+  // 4. Project details / message validation (supports concise genuine enquiries >= 6 chars)
   const extraDetails = [];
   if (projectType) extraDetails.push(`Project Type: ${projectType}`);
   if (activities) extraDetails.push(`Activities Interested In: ${activities}`);
@@ -651,12 +782,12 @@ function validateAndAnalyzeEnquiry(body, defaultFormType = 'Contact Form', refer
   }
 
   const isEntryPopup = formType === 'Website Entry Popup';
-  if (isEntryPopup && (!message || message.length < 10)) {
+  if (isEntryPopup && (!message || message.length < 6)) {
     message = 'Lead Source: Website Entry Popup (Landing Page Lead Capture)';
   }
 
-  if (!message || message.length < 10) {
-    return { valid: false, error: 'Please describe your project requirements or message (minimum 10 characters).' };
+  if (!message || message.length < 6) {
+    return { valid: false, error: 'Please describe your project requirements or message (minimum 6 characters).' };
   }
   if (message.length > 2000) message = message.slice(0, 2000);
 
@@ -668,7 +799,7 @@ function validateAndAnalyzeEnquiry(body, defaultFormType = 'Contact Form', refer
     }
   }
 
-  // 5. Heuristic Spam Analysis (scores suspicious links/keywords/timing)
+  // 5. Heuristic Spam Analysis
   let spamScore = 0;
   const spamReasons = [];
 
@@ -739,7 +870,7 @@ function validateAndAnalyzeEnquiry(body, defaultFormType = 'Contact Form', refer
 }
 
 // ============================================================
-// 5. DUPLICATE EMAIL / PHONE / RAPID REPEAT DETECTION
+// 6. ATOMIC DUPLICATE EMAIL / PHONE / RAPID REPEAT DETECTION
 // ============================================================
 function pruneGuardStore(store, now) {
   let changed = false;
@@ -760,11 +891,16 @@ function pruneGuardStore(store, now) {
   return changed;
 }
 
-function checkDuplicateContactSubmission({ email, normalizedPhone, message }) {
-  const now = Date.now();
+function buildContactKeys({ email, normalizedPhone, message }) {
   const fpKey = sha256(`${email}|${normalizedPhone}|${String(message || '').slice(0, 80).toLowerCase()}`);
   const emailKey = (email && email !== 'no-email@starline.customer') ? sha256(email.toLowerCase()) : '';
   const phoneKey = normalizedPhone ? sha256(normalizedPhone) : '';
+  return { fpKey, emailKey, phoneKey };
+}
+
+function checkDuplicateContactSubmission({ email, normalizedPhone, message }) {
+  const now = Date.now();
+  const { fpKey, emailKey, phoneKey } = buildContactKeys({ email, normalizedPhone, message });
 
   const store = readJsonStore(FILES.submissionGuard, { fingerprints: {}, emails: {}, phones: {} });
   const changed = pruneGuardStore(store, now);
@@ -808,9 +944,7 @@ function checkDuplicateContactSubmission({ email, normalizedPhone, message }) {
 
 function recordContactSubmission({ enquiryId, email, normalizedPhone, message }) {
   const now = Date.now();
-  const fpKey = sha256(`${email}|${normalizedPhone}|${String(message || '').slice(0, 80).toLowerCase()}`);
-  const emailKey = (email && email !== 'no-email@starline.customer') ? sha256(email.toLowerCase()) : '';
-  const phoneKey = normalizedPhone ? sha256(normalizedPhone) : '';
+  const { fpKey, emailKey, phoneKey } = buildContactKeys({ email, normalizedPhone, message });
 
   const entry = { enquiryId, timestamp: now };
   memoryState.fingerprints.set(fpKey, entry);
@@ -825,13 +959,110 @@ function recordContactSubmission({ enquiryId, email, normalizedPhone, message })
   writeJsonStore(FILES.submissionGuard, store);
 }
 
+async function checkAndReserveDuplicateContact({ enquiryId = 'pending', email, normalizedPhone, message }) {
+  const now = Date.now();
+  const { fpKey, emailKey, phoneKey } = buildContactKeys({ email, normalizedPhone, message });
+  const inFlightKeys = [`fp:${fpKey}`];
+  if (phoneKey) inFlightKeys.push(`ph:${phoneKey}`);
+  if (emailKey) inFlightKeys.push(`em:${emailKey}`);
+
+  // Synchronous race check inside current process
+  for (const k of inFlightKeys) {
+    if (memoryState.inFlightContactKeys.has(k)) {
+      const reason = k.startsWith('ph:') ? 'duplicate_phone' : (k.startsWith('em:') ? 'duplicate_email' : 'rapid_repeat_submission');
+      return {
+        duplicate: true,
+        reason,
+        retryAfterSeconds: 120,
+        error: 'An enquiry with these contact details is already being processed.'
+      };
+    }
+  }
+  inFlightKeys.forEach(k => memoryState.inFlightContactKeys.add(k));
+
+  try {
+    const localCheck = checkDuplicateContactSubmission({ email, normalizedPhone, message });
+    if (localCheck.duplicate) {
+      return localCheck;
+    }
+
+    if (adminDbRef) {
+      try {
+        const guardCol = adminDbRef.collection('enquiry_contact_guards');
+        const fpRef = guardCol.doc(`fp_${fpKey}`);
+        const phRef = phoneKey ? guardCol.doc(`ph_${phoneKey}`) : null;
+        const emRef = emailKey ? guardCol.doc(`em_${emailKey}`) : null;
+
+        const txOutcome = await adminDbRef.runTransaction(async (tx) => {
+          const [fpSnap, phSnap, emSnap] = await Promise.all([
+            tx.get(fpRef),
+            phRef ? tx.get(phRef) : Promise.resolve(null),
+            emRef ? tx.get(emRef) : Promise.resolve(null)
+          ]);
+
+          if (fpSnap && fpSnap.exists) {
+            const ts = Number((fpSnap.data() && fpSnap.data().timestamp) || 0);
+            if (now - ts < RAPID_REPEAT_WINDOW_MS) {
+              return {
+                duplicate: true,
+                reason: 'rapid_repeat_submission',
+                retryAfterSeconds: Math.max(1, Math.ceil((ts + RAPID_REPEAT_WINDOW_MS - now) / 1000)),
+                error: 'A similar enquiry was just submitted. Please wait a few minutes before submitting again.'
+              };
+            }
+          }
+          if (phSnap && phSnap.exists) {
+            const ts = Number((phSnap.data() && phSnap.data().timestamp) || 0);
+            if (now - ts < CONTACT_COOLDOWN_WINDOW_MS) {
+              return {
+                duplicate: true,
+                reason: 'duplicate_phone',
+                retryAfterSeconds: Math.max(1, Math.ceil((ts + CONTACT_COOLDOWN_WINDOW_MS - now) / 1000)),
+                error: 'An enquiry with this phone number was already received recently. Our team will reach out shortly.'
+              };
+            }
+          }
+          if (emSnap && emSnap.exists) {
+            const ts = Number((emSnap.data() && emSnap.data().timestamp) || 0);
+            if (now - ts < CONTACT_COOLDOWN_WINDOW_MS) {
+              return {
+                duplicate: true,
+                reason: 'duplicate_email',
+                retryAfterSeconds: Math.max(1, Math.ceil((ts + CONTACT_COOLDOWN_WINDOW_MS - now) / 1000)),
+                error: 'An enquiry with this email address was already received recently. Our team will reach out shortly.'
+              };
+            }
+          }
+
+          const guardPayload = { enquiryId, timestamp: now };
+          tx.set(fpRef, guardPayload);
+          if (phRef) tx.set(phRef, guardPayload);
+          if (emRef) tx.set(emRef, guardPayload);
+          return { duplicate: false };
+        });
+
+        if (txOutcome && txOutcome.duplicate) {
+          return txOutcome;
+        }
+      } catch (fsErr) {
+        // Fallback cleanly to local guard
+      }
+    }
+
+    recordContactSubmission({ enquiryId, email, normalizedPhone, message });
+    return { duplicate: false };
+  } finally {
+    inFlightKeys.forEach(k => memoryState.inFlightContactKeys.delete(k));
+  }
+}
+
 // ============================================================
-// 6. EMAIL NOTIFICATION COOLDOWN & DEDUPLICATION
+// 7. ATOMIC EMAIL NOTIFICATION COOLDOWN & LOCKING
 // ============================================================
 function checkEmailNotificationCooldown({ enquiryId, email, normalizedPhone }) {
   const now = Date.now();
 
-  if (enquiryId && memoryState.sentIds.has(enquiryId)) {
+  if (enquiryId && (memoryState.sentIds.has(enquiryId) || memoryState.inFlightEmailIds.has(enquiryId))) {
     return { allowed: false, reason: 'duplicate_enquiry_id' };
   }
 
@@ -858,7 +1089,7 @@ function checkEmailNotificationCooldown({ enquiryId, email, normalizedPhone }) {
   }
 
   const keys = [];
-  if (email && email !== 'no-email@starline.customer') {
+  if (email && email !== 'no-email@starline.customer' && email !== 'not-provided@customer.com') {
     keys.push(`email:${sha256(email.toLowerCase())}`);
   }
   if (normalizedPhone) {
@@ -888,7 +1119,7 @@ function recordEmailNotificationSent({ enquiryId, email, normalizedPhone }) {
   store.contacts = store.contacts || {};
 
   if (enquiryId) store.sentIds[enquiryId] = now;
-  if (email && email !== 'no-email@starline.customer') {
+  if (email && email !== 'no-email@starline.customer' && email !== 'not-provided@customer.com') {
     const k = `email:${sha256(email.toLowerCase())}`;
     memoryState.emailCooldowns.set(k, now);
     store.contacts[k] = now;
@@ -902,10 +1133,241 @@ function recordEmailNotificationSent({ enquiryId, email, normalizedPhone }) {
   writeJsonStore(FILES.emailCooldowns, store);
 }
 
+async function claimEmailNotificationLock({ enquiryId, email, normalizedPhone }) {
+  const now = Date.now();
+  if (enquiryId && memoryState.inFlightEmailIds.has(enquiryId)) {
+    return { allowed: false, reason: 'duplicate_enquiry_id' };
+  }
+
+  const localCheck = checkEmailNotificationCooldown({ enquiryId, email, normalizedPhone });
+  if (!localCheck.allowed) {
+    return localCheck;
+  }
+
+  if (enquiryId) {
+    memoryState.inFlightEmailIds.add(enquiryId);
+  }
+
+  if (adminDbRef && enquiryId) {
+    try {
+      const lockRef = adminDbRef.collection('enquiry_email_locks').doc(enquiryId);
+      const txOutcome = await adminDbRef.runTransaction(async (tx) => {
+        const snap = await tx.get(lockRef);
+        if (snap.exists) {
+          const d = snap.data() || {};
+          if (d.status === 'sent') {
+            return { allowed: false, reason: 'duplicate_enquiry_id' };
+          }
+          if (d.status === 'sending' && d.claimedAt && (now - Number(d.claimedAt) < EMAIL_CLAIM_STALE_MS)) {
+            return { allowed: false, reason: 'duplicate_enquiry_id' };
+          }
+        }
+        tx.set(lockRef, { enquiryId, status: 'sending', claimedAt: now }, { merge: true });
+        return { allowed: true };
+      });
+      if (!txOutcome.allowed) {
+        if (enquiryId) memoryState.inFlightEmailIds.delete(enquiryId);
+        return txOutcome;
+      }
+    } catch (fsErr) {
+      // Proceed with local lock when Firestore transaction unavailable
+    }
+  }
+
+  return { allowed: true };
+}
+
+async function completeEmailNotificationLock({ enquiryId, email, normalizedPhone, sent, errorReason = '' }) {
+  const now = Date.now();
+  if (enquiryId) {
+    memoryState.inFlightEmailIds.delete(enquiryId);
+  }
+
+  if (sent) {
+    recordEmailNotificationSent({ enquiryId, email, normalizedPhone });
+    if (adminDbRef && enquiryId) {
+      try {
+        await adminDbRef.collection('enquiry_email_locks').doc(enquiryId).set({
+          enquiryId,
+          status: 'sent',
+          sentAt: now
+        }, { merge: true });
+      } catch (e) {}
+    }
+  } else if (adminDbRef && enquiryId) {
+    try {
+      await adminDbRef.collection('enquiry_email_locks').doc(enquiryId).set({
+        enquiryId,
+        status: 'failed',
+        failedAt: now,
+        errorReason: String(errorReason || 'delivery_failed').slice(0, 200)
+      }, { merge: true });
+    } catch (e) {}
+  }
+}
+
 // ============================================================
-// 7. SPAM AUDIT LOGGING (PRIVACY-SAFE)
+// 8. SECURITY AUDIT LOGGING, SPIKE ALERTING & MONITORING METRICS
+// Never logs secrets, passwords, or raw Turnstile tokens
 // ============================================================
-function logBlockedSpamAttempt({ ip, reason, formType, email, phone, spamScore, reasons }) {
+const BLOCKED_OUTCOMES = new Set([
+  'honeypot_blocked',
+  'rate_limited',
+  'duplicate_blocked',
+  'turnstile_failed',
+  'validation_rejected',
+  'spam_rejected',
+  'admin_auth_failed',
+  'origin_blocked'
+]);
+
+function sanitizeHeaderForLog(val, maxLen = 200) {
+  if (!val) return '';
+  return String(val).replace(/[\r\n\0]/g, ' ').trim().slice(0, maxLen);
+}
+
+function recordSecurityEvent(rawEvent = {}) {
+  const now = Date.now();
+  const timestamp = new Date(now).toISOString();
+  const clientIp = normalizeIp(rawEvent.clientIp || rawEvent.ip || 'unknown');
+  const outcome = String(rawEvent.outcome || 'unknown').slice(0, 64);
+
+  const event = {
+    id: `SEC-${now}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+    timestamp,
+    createdAtMs: now,
+    endpoint: sanitizeHeaderForLog(rawEvent.endpoint || '/api/enquiry', 64),
+    formType: sanitizeText(rawEvent.formType || 'Unknown').slice(0, 64),
+    enquiryId: rawEvent.enquiryId ? String(rawEvent.enquiryId).slice(0, 64) : null,
+    clientIp,
+    ipHash: sha256(clientIp).slice(0, 16),
+    userAgent: sanitizeHeaderForLog(rawEvent.userAgent, 180),
+    origin: sanitizeHeaderForLog(rawEvent.origin, 160),
+    referer: sanitizeHeaderForLog(rawEvent.referer, 220),
+    emailMasked: maskEmailForLog(rawEvent.email),
+    phoneMasked: maskPhoneForLog(rawEvent.phone),
+    outcome,
+    validationStatus: String(rawEvent.validationStatus || 'not_run').slice(0, 48),
+    turnstileStatus: String(rawEvent.turnstileStatus || 'not_run').slice(0, 48),
+    rateLimitStatus: String(rawEvent.rateLimitStatus || 'allowed').slice(0, 48),
+    spamStatus: String(rawEvent.spamStatus || (BLOCKED_OUTCOMES.has(outcome) ? 'blocked' : 'clean')).slice(0, 32),
+    spamScore: Number(rawEvent.spamScore || 0),
+    spamReasons: Array.isArray(rawEvent.spamReasons) ? rawEvent.spamReasons.slice(0, 8).map(r => String(r).slice(0, 64)) : [],
+    emailStatus: String(rawEvent.emailStatus || 'not_sent').slice(0, 48),
+    errorCode: rawEvent.errorCode ? String(rawEvent.errorCode).slice(0, 64) : null
+  };
+
+  let spikeAlertTriggered = false;
+  if (BLOCKED_OUTCOMES.has(outcome)) {
+    memoryState.blockedTimestamps.push(now);
+    memoryState.blockedTimestamps = memoryState.blockedTimestamps.filter(ts => now - ts < SPIKE_WINDOW_MS);
+
+    if (memoryState.blockedTimestamps.length >= SPIKE_THRESHOLD) {
+      const lastAlertMs = memoryState.lastSpikeAlertAt ? Date.parse(memoryState.lastSpikeAlertAt) : 0;
+      if (!lastAlertMs || (now - lastAlertMs) >= SPIKE_WINDOW_MS) {
+        memoryState.spikeAlertCount += 1;
+        memoryState.lastSpikeAlertAt = timestamp;
+        spikeAlertTriggered = true;
+        console.warn(
+          `[SECURITY ALERT]: High volume of blocked/malicious requests detected (${memoryState.blockedTimestamps.length} blocked events in 5m). Latest endpoint=${event.endpoint}, outcome=${outcome}, ipHash=${event.ipHash}`
+        );
+      }
+    }
+  }
+
+  try {
+    const existing = readJsonStore(FILES.securityEvents, []);
+    const list = Array.isArray(existing) ? existing : [];
+    list.unshift(event);
+    writeJsonStore(FILES.securityEvents, list.slice(0, 1000));
+  } catch (err) {}
+
+  if (adminDbRef) {
+    try {
+      adminDbRef.collection('security_events').doc(event.id).set({
+        id: event.id,
+        timestamp: event.timestamp,
+        endpoint: event.endpoint,
+        outcome: event.outcome,
+        clientIp: event.clientIp,
+        turnstileStatus: event.turnstileStatus,
+        rateLimitStatus: event.rateLimitStatus,
+        validationStatus: event.validationStatus,
+        emailStatus: event.emailStatus
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  return { event, spikeAlertTriggered };
+}
+
+function getSecurityMetrics() {
+  const now = Date.now();
+  const events = readJsonStore(FILES.securityEvents, []);
+  const list = Array.isArray(events) ? events : [];
+
+  let genuineSubmissions = 0;
+  let suspiciousSubmissions = 0;
+  let rejectedSpam = 0;
+  let turnstileFailures = 0;
+  let rateLimitedRequests = 0;
+  let duplicateBlockedRequests = 0;
+  let honeypotBlockedRequests = 0;
+  let emailNotificationFailures = 0;
+  let adminAuthFailures = 0;
+  let recentBlocked5m = 0;
+
+  for (const ev of list) {
+    if (!ev || typeof ev !== 'object') continue;
+    const outcome = ev.outcome || '';
+    const evTime = Number(ev.createdAtMs || Date.parse(ev.timestamp) || 0);
+
+    if (outcome === 'genuine_accepted') genuineSubmissions += 1;
+    if (outcome === 'suspicious_accepted') suspiciousSubmissions += 1;
+    if (['honeypot_blocked', 'validation_rejected', 'spam_rejected'].includes(outcome)) rejectedSpam += 1;
+    if (outcome === 'honeypot_blocked') honeypotBlockedRequests += 1;
+    if (outcome === 'turnstile_failed') turnstileFailures += 1;
+    if (outcome === 'rate_limited') rateLimitedRequests += 1;
+    if (outcome === 'duplicate_blocked') duplicateBlockedRequests += 1;
+    if (outcome === 'admin_auth_failed') adminAuthFailures += 1;
+    if (ev.emailStatus === 'failed' || outcome === 'email_failed') emailNotificationFailures += 1;
+
+    if (BLOCKED_OUTCOMES.has(outcome) && evTime && now - evTime < SPIKE_WINDOW_MS) {
+      recentBlocked5m += 1;
+    }
+  }
+
+  return {
+    totalEventsLogged: list.length,
+    totalSubmissionsEvaluated: genuineSubmissions + suspiciousSubmissions + rejectedSpam + turnstileFailures + rateLimitedRequests + duplicateBlockedRequests,
+    genuineSubmissions,
+    suspiciousSubmissions,
+    rejectedSpam,
+    honeypotBlockedRequests,
+    turnstileFailures,
+    rateLimitedRequests,
+    duplicateBlockedRequests,
+    emailNotificationFailures,
+    adminAuthFailures,
+    recentBlocked5m,
+    spikeThreshold: SPIKE_THRESHOLD,
+    spikeActive: recentBlocked5m >= SPIKE_THRESHOLD,
+    spikeAlertsTriggered: memoryState.spikeAlertCount,
+    lastSpikeAlertAt: memoryState.lastSpikeAlertAt,
+    lastUpdatedAt: new Date(now).toISOString()
+  };
+}
+
+function getRecentSecurityEvents({ limit = 50, outcome = '' } = {}) {
+  const maxItems = Math.max(1, Math.min(200, Number(limit) || 50));
+  const events = readJsonStore(FILES.securityEvents, []);
+  const list = Array.isArray(events) ? events : [];
+  const filtered = outcome ? list.filter(ev => ev && ev.outcome === outcome) : list;
+  return filtered.slice(0, maxItems);
+}
+
+// Legacy helper kept for backward compatibility
+function logBlockedSpamAttempt({ ip, reason, formType, email, phone, spamScore, reasons, endpoint = '/api/enquiry', userAgent = '', origin = '', referer = '' }) {
   try {
     const list = readJsonStore(FILES.spamLog, []);
     const entries = Array.isArray(list) ? list : [];
@@ -920,25 +1382,81 @@ function logBlockedSpamAttempt({ ip, reason, formType, email, phone, spamScore, 
       reasons: Array.isArray(reasons) ? reasons : []
     });
     writeJsonStore(FILES.spamLog, entries.slice(0, 500));
-  } catch (err) {
-    // Non-fatal
+  } catch (err) {}
+
+  let outcome = 'spam_rejected';
+  let turnstileStatus = 'not_run';
+  let rateLimitStatus = 'allowed';
+  let validationStatus = 'failed';
+  const rStr = String(reason || '');
+  if (rStr.startsWith('honeypot_triggered')) {
+    outcome = 'honeypot_blocked';
+    validationStatus = 'honeypot';
+  } else if (rStr.startsWith('TURNSTILE_')) {
+    outcome = 'turnstile_failed';
+    turnstileStatus = rStr;
+    validationStatus = 'not_run';
+  } else if (rStr === 'rate_limited') {
+    outcome = 'rate_limited';
+    rateLimitStatus = 'blocked';
+    validationStatus = 'not_run';
+  } else if (['rapid_repeat_submission', 'duplicate_phone', 'duplicate_email'].includes(rStr)) {
+    outcome = 'duplicate_blocked';
+    turnstileStatus = 'passed';
+    validationStatus = 'duplicate';
+  } else if (rStr === 'validation_failed') {
+    outcome = 'validation_rejected';
+    turnstileStatus = 'passed';
+  } else {
+    outcome = 'spam_rejected';
+    turnstileStatus = 'passed';
   }
+
+  return recordSecurityEvent({
+    endpoint,
+    clientIp: ip,
+    formType,
+    userAgent,
+    origin,
+    referer,
+    email,
+    phone,
+    outcome,
+    turnstileStatus,
+    rateLimitStatus,
+    validationStatus,
+    spamScore,
+    spamReasons: reasons,
+    emailStatus: 'suppressed',
+    errorCode: rStr
+  });
 }
 
 module.exports = {
   ENQUIRY_WINDOW_MS,
   ENQUIRY_MAX_REQUESTS,
+  SPIKE_THRESHOLD,
   setAdminFirestore,
+  normalizeIp,
   getTurnstileConfig,
   extractTurnstileToken,
   verifyTurnstileToken,
   checkHoneypot,
   checkEnquiryRateLimitDistributed,
+  checkAdminAuthRateLimit,
+  recordAdminAuthFailure,
+  clearAdminAuthFailures,
   validatePhoneNumber,
   validateAndAnalyzeEnquiry,
   checkDuplicateContactSubmission,
   recordContactSubmission,
+  checkAndReserveDuplicateContact,
   checkEmailNotificationCooldown,
   recordEmailNotificationSent,
+  claimEmailNotificationLock,
+  completeEmailNotificationLock,
+  recordSecurityEvent,
+  getSecurityMetrics,
+  getRecentSecurityEvents,
   logBlockedSpamAttempt
 };

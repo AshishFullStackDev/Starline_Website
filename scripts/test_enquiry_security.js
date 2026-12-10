@@ -15,6 +15,7 @@ const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
 const CF_SITEKEY_PASS = '1x00000000000000000000AA';
 const CF_SECRET_PASS = '1x0000000000000000000000000000000AA';
 const CF_SECRET_FAIL = '2x0000000000000000000000000000000AA';
+const TEST_ADMIN_SECRET = 'Test-Only-Admin-Secret-991827';
 
 let passed = 0;
 let failed = 0;
@@ -282,37 +283,70 @@ async function runSuite() {
       return `spamScore=${res.spamScore}, spamStatus=${res.spamStatus}`;
     });
 
-    // ----------------------------------------------------------
-    // 2. STATIC AUDIT: FRONTEND & RULES CHECK
-    // ----------------------------------------------------------
-    console.log('\n2. Frontend & Firestore Bypass Audit:');
+    await runCheck('Accepts concise genuine adventure enquiries (e.g. "Zipline quote")', async () => {
+      const conciseRes = enquirySecurity.validateAndAnalyzeEnquiry({
+        name: 'Vikram Pawar',
+        email: 'vikram@adventurepark.in',
+        phone: '+91 9823014521',
+        message: 'Zipline quote',
+        formElapsedMs: 4000
+      });
+      assert.strictEqual(conciseRes.valid, true, conciseRes.error);
+      assert.strictEqual(conciseRes.spamStatus, 'clean');
+      return 'Concise genuine 13-char enquiry accepted cleanly';
+    });
 
-    await runCheck('No direct unauthenticated Firestore setDoc writes in frontend JS files', async () => {
-      const filesToCheck = ['js/script.js', 'js/firebase-init.js', 'firebase/firebase-init.js'];
-      for (const rel of filesToCheck) {
+    // ----------------------------------------------------------
+    // 2. STATIC AUDIT: FRONTEND, BACKEND AUTH & FIRESTORE RULES
+    // ----------------------------------------------------------
+    console.log('\n2. Frontend, Admin Auth & Firestore Rules Security Audit:');
+
+    await runCheck('No browser-side Firestore enquiry writes, EmailJS bypasses, or hardcoded admin secrets exist', async () => {
+      const frontendFiles = ['js/script.js', 'js/firebase-init.js', 'firebase/firebase-init.js', 'js/emailjs-service.js', 'js/config.js'];
+      for (const rel of frontendFiles) {
         const content = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
         assert.strictEqual(/setDoc\s*\(\s*doc\s*\([^)]*['"]enquiries['"]/.test(content), false, `Found direct enquiries setDoc in ${rel}`);
+        assert.strictEqual(/addDoc\s*\(\s*collection\s*\([^)]*['"]enquiries['"]/.test(content), false, `Found direct enquiries addDoc in ${rel}`);
+        assert.strictEqual(/api\.emailjs\.com/.test(content), false, `Found active EmailJS endpoint in ${rel}`);
+      }
+      const configSrc = fs.readFileSync(path.join(ROOT_DIR, 'js/config.js'), 'utf8');
+      assert.strictEqual(/service_cr564i3|template_01ptjdf|A8riesDbY_laz4ioq/.test(configSrc), false, 'Found active EmailJS keys in js/config.js');
+
+      const serverSrc = fs.readFileSync(path.join(ROOT_DIR, 'server/server.js'), 'utf8');
+      assert.strictEqual(serverSrc.includes('starline-admin-2026'), false, 'Found hardcoded admin secret fallback in server.js');
+      assert.strictEqual(/firestore\.googleapis\.com/.test(serverSrc), false, 'Found unauthenticated Firestore REST endpoint in server.js');
+
+      for (const htmlFile of ['index.html', 'contact.html', 'about.html', 'portfolio.html', 'gallery.html']) {
+        const html = fs.readFileSync(path.join(ROOT_DIR, htmlFile), 'utf8');
+        assert.strictEqual(html.includes('emailjs-service.js'), false, `Found emailjs-service.js script tag in ${htmlFile}`);
       }
       const contactHtml = fs.readFileSync(path.join(ROOT_DIR, 'contact.html'), 'utf8');
       assert.ok(contactHtml.includes('website_hp'), 'contact.html missing website_hp');
       assert.ok(contactHtml.includes('starline-turnstile-wrap'), 'contact.html missing starline-turnstile-wrap');
-      const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
-      assert.ok(indexHtml.includes('website_hp'), 'index.html missing website_hp');
-      assert.ok(indexHtml.includes('starline-turnstile-wrap'), 'index.html missing starline-turnstile-wrap');
-      return 'Direct enquiries Firestore writes removed; Turnstile & website_hp present';
+
+      // Audit synchronized firestore.rules files
+      const rootRules = fs.readFileSync(path.join(ROOT_DIR, 'firestore.rules'), 'utf8');
+      const mirrorRules = fs.readFileSync(path.join(ROOT_DIR, 'firebase/firestore.rules'), 'utf8');
+      assert.strictEqual(rootRules, mirrorRules, 'firestore.rules and firebase/firestore.rules are out of sync');
+      assert.ok(/match \/enquiries\/\{enquiryId\}[\s\S]*allow get, list: if isAdmin\(\);[\s\S]*allow create, update, delete: if false;/.test(rootRules), 'enquiries rules do not deny client writes');
+      assert.ok(/match \/website_chatbot_leads\/\{leadId\}[\s\S]*allow create, update, delete: if false;/.test(rootRules), 'website_chatbot_leads rules do not deny client writes');
+      assert.ok(/match \/turnstile_used_tokens\/\{tokenHash\}[\s\S]*allow read, write: if false;/.test(rootRules), 'turnstile_used_tokens must deny client access');
+      return 'Zero client bypasses, synchronized Firestore rules, zero hardcoded secrets verified';
     });
 
     // ----------------------------------------------------------
     // 3. LIVE SERVER API SECURITY TESTS
     // ----------------------------------------------------------
-    console.log('\n3. Live Express API Security Tests (Turnstile, Rate Limit, Honeypot, Validation, Popups):');
+    console.log('\n3. Live Express API Security Tests (Turnstile, Concurrency, Rate Limit, Spoofing, Admin, All 6 Forms):');
 
     primaryServer = await startTestServer({
       port: TEST_PORT,
       shimPath,
       envOverrides: {
         TURNSTILE_SITE_KEY: CF_SITEKEY_PASS,
-        TURNSTILE_SECRET_KEY: CF_SECRET_PASS
+        TURNSTILE_SECRET_KEY: CF_SECRET_PASS,
+        ADMIN_SECRET: TEST_ADMIN_SECRET,
+        SECURITY_SPIKE_THRESHOLD: '4'
       }
     });
 
@@ -420,7 +454,7 @@ async function runSuite() {
       return 'Honeypot rejected with 400 BOT_DETECTED';
     });
 
-    await runCheck('Rejects Turnstile token reuse across distinct payloads & IPs (HTTP 403 TURNSTILE_REUSED)', async () => {
+    await runCheck('Rejects Turnstile token reuse sequentially AND under concurrent race (HTTP 403 TURNSTILE_REUSED)', async () => {
       const sharedToken = nextToken('REUSE-ONCE');
       const first = await postJson(BASE_URL, '/api/enquiry', {
         name: 'Nikhil Deshpande',
@@ -443,7 +477,30 @@ async function runSuite() {
       }, '198.51.100.21');
       assert.strictEqual(second.status, 403);
       assert.strictEqual(second.data.code, 'TURNSTILE_REUSED');
-      return `First accepted (${first.data.enquiryId}); replay blocked 403 TURNSTILE_REUSED`;
+
+      // Concurrent race with an identical fresh token
+      const raceToken = nextToken('RACE-ONCE');
+      const [raceA, raceB] = await Promise.all([
+        postJson(BASE_URL, '/api/enquiry', {
+          name: 'Race Caller One',
+          email: 'race1@mountainpark.in',
+          phone: '+91 9823098761',
+          message: 'Concurrent request one for sky cycling quote.',
+          turnstileToken: raceToken
+        }, '198.51.100.22'),
+        postJson(BASE_URL, '/api/enquiry', {
+          name: 'Race Caller Two',
+          email: 'race2@mountainpark.in',
+          phone: '+91 9823098762',
+          message: 'Concurrent request two for sky cycling quote.',
+          turnstileToken: raceToken
+        }, '198.51.100.23')
+      ]);
+      const statuses = [raceA.status, raceB.status].sort();
+      assert.deepStrictEqual(statuses, [200, 403], `Concurrent race expected [200, 403], got ${JSON.stringify(statuses)}`);
+      const loser = raceA.status === 403 ? raceA : raceB;
+      assert.strictEqual(loser.data.code, 'TURNSTILE_REUSED');
+      return `Sequential & concurrent token replay blocked 403 TURNSTILE_REUSED`;
     });
 
     await runCheck('Rejects invalid phone numbers, empty payloads & random gibberish via HTTP POST (HTTP 400)', async () => {
@@ -532,7 +589,19 @@ async function runSuite() {
       assert.strictEqual(fourthRes.status, 429);
       assert.strictEqual(fourthRes.data.code, 'RATE_LIMITED');
       assert.ok(Number(fourthRes.headers.get('retry-after')) > 0);
-      return '3 allowed, 4th blocked with 429 RATE_LIMITED + Retry-After';
+
+      // Spoof leftmost X-Forwarded-For while rightmost proxy hop remains 198.51.100.77 -> MUST stay blocked 429
+      const spoofedRes = await postJson(BASE_URL, '/api/enquiry', {
+        name: 'Spoof Attacker',
+        email: 'spoof@forestresort.in',
+        phone: '+91 9811223345',
+        message: 'Trying to bypass IP limit using forged leftmost X-Forwarded-For header.',
+        formType: 'Contact Form',
+        turnstileToken: nextToken('RATE-SPOOF')
+      }, '203.0.113.99, 198.51.100.77');
+      assert.strictEqual(spoofedRes.status, 429);
+      assert.strictEqual(spoofedRes.data.code, 'RATE_LIMITED');
+      return '3 allowed, 4th & forged-XFF spoof blocked with 429 RATE_LIMITED + Retry-After';
     });
 
     await runCheck('Tags single-URL submission as suspicious & suppresses email notifications', async () => {
@@ -558,10 +627,10 @@ async function runSuite() {
       return `Tagged ${suspRes.data.enquiryId} as status=flagged_spam with email suppressed`;
     });
 
-    await runCheck('Genuine enquiries work independently across Contact, Product RFQ, Quote Modal, Requirement Modal & Entry Popup', async () => {
+    await runCheck('Genuine enquiries work independently across ALL 6 website forms', async () => {
       const formCases = [
         {
-          label: 'Contact Page Form',
+          label: '1. Contact Page Form (#contactEnquiryForm)',
           endpoint: '/api/enquiry',
           ip: '198.51.100.101',
           payload: {
@@ -574,7 +643,7 @@ async function runSuite() {
           }
         },
         {
-          label: 'Product Page Sidebar RFQ',
+          label: '2. Product Page Sidebar RFQ (#sidebarProductEnquiryForm)',
           endpoint: '/api/rfq',
           ip: '198.51.100.102',
           payload: {
@@ -587,7 +656,7 @@ async function runSuite() {
           }
         },
         {
-          label: 'Request Quotation Modal',
+          label: '3. Request Quotation Modal (#quoteModalForm)',
           endpoint: '/api/quote',
           ip: '198.51.100.103',
           payload: {
@@ -600,7 +669,7 @@ async function runSuite() {
           }
         },
         {
-          label: 'Tell Us Your Requirement Modal (optional email omitted)',
+          label: '4. Tell Us Your Requirement Modal (#requirementModalForm)',
           endpoint: '/api/enquiry',
           ip: '198.51.100.104',
           payload: {
@@ -612,9 +681,22 @@ async function runSuite() {
           }
         },
         {
-          label: 'Website Entry Popup Form',
+          label: '5. Ask for Another Activity Modal (#askActivityModalForm)',
           endpoint: '/api/enquiry',
           ip: '198.51.100.105',
+          payload: {
+            name: 'Divya Suryavanshi',
+            email: '',
+            phone: '+91 9423112266',
+            product: 'Alpine Coaster',
+            message: 'Need custom hillside alpine coaster track design and safety turnkey installation.',
+            formType: 'Ask for Another Activity'
+          }
+        },
+        {
+          label: '6. Website Entry Popup Form (#leadCaptureForm)',
+          endpoint: '/api/enquiry',
+          ip: '198.51.100.106',
           payload: {
             name: 'Snehal Joshi',
             email: 'snehal@greenvalleyagro.in',
@@ -637,37 +719,104 @@ async function runSuite() {
         assert.strictEqual(res.status, 200, `${tc.label} failed with ${res.status}: ${JSON.stringify(res.data)}`);
         assert.strictEqual(res.data.ok, true);
         assert.strictEqual(res.data.spamStatus, 'clean');
+        assert.strictEqual(res.data.allowClientEmail, false);
         assert.match(res.data.enquiryId, /^ENQ-[0-9]{8}-[A-Z0-9]{6}$/);
         ids.push(`${tc.label}=${res.data.enquiryId}`);
       }
-      return ids.join(', ');
+      return `All 6 forms succeeded (${ids.length})`;
     });
 
-    await runCheck('Email cooldown prevents duplicate notification bursts & ignores no-email placeholders', async () => {
-      const dummyId = 'ENQ-20261209-TEST01';
+    await runCheck('Admin auth blocks unauthenticated requests, rejects ?secret= query param, enforces brute-force limit & authenticates headers', async () => {
+      const noAuth = await fetch(`${BASE_URL}/api/admin/security-metrics`, {
+        headers: { 'X-Forwarded-For': '198.51.100.201' }
+      });
+      assert.strictEqual(noAuth.status, 401);
+
+      const queryAttempt = await fetch(`${BASE_URL}/api/admin/security-metrics?secret=${encodeURIComponent(TEST_ADMIN_SECRET)}`, {
+        headers: { 'X-Forwarded-For': '198.51.100.202' }
+      });
+      assert.strictEqual(queryAttempt.status, 401);
+      const qBody = await queryAttempt.json();
+      assert.strictEqual(qBody.code, 'QUERY_SECRET_FORBIDDEN');
+
+      // Brute force 10 failures on a single IP -> 11th returns 429
+      for (let i = 0; i < 10; i++) {
+        const badRes = await fetch(`${BASE_URL}/api/admin/security-metrics`, {
+          headers: { 'X-Admin-Secret': `wrong-secret-${i}`, 'X-Forwarded-For': '198.51.100.203' }
+        });
+        assert.strictEqual(badRes.status, 401);
+      }
+      const lockedRes = await fetch(`${BASE_URL}/api/admin/security-metrics`, {
+        headers: { 'X-Admin-Secret': TEST_ADMIN_SECRET, 'X-Forwarded-For': '198.51.100.203' }
+      });
+      assert.strictEqual(lockedRes.status, 429);
+      const lockedBody = await lockedRes.json();
+      assert.strictEqual(lockedBody.code, 'ADMIN_AUTH_RATE_LIMITED');
+
+      // Authorized header call from clean admin IP returns full metrics & events (with zero secret leaks)
+      const [metricsRes, eventsRes] = await Promise.all([
+        fetch(`${BASE_URL}/api/admin/security-metrics`, {
+          headers: { 'Authorization': `Bearer ${TEST_ADMIN_SECRET}`, 'X-Forwarded-For': '198.51.100.204' }
+        }),
+        fetch(`${BASE_URL}/api/admin/security-events?limit=25`, {
+          headers: { 'X-Admin-Secret': TEST_ADMIN_SECRET, 'X-Forwarded-For': '198.51.100.204' }
+        })
+      ]);
+      assert.strictEqual(metricsRes.status, 200);
+      assert.strictEqual(eventsRes.status, 200);
+      const mData = await metricsRes.json();
+      const eData = await eventsRes.json();
+      assert.ok(mData.metrics.genuineSubmissions >= 6);
+      assert.ok(mData.metrics.turnstileFailures >= 3);
+      assert.ok(mData.metrics.rateLimitedRequests >= 2);
+      assert.strictEqual(mData.metrics.spikeActive, true, 'Expected security spike alert active after burst');
+      assert.ok(Array.isArray(eData.events) && eData.events.length > 0);
+      const serialized = JSON.stringify(eData);
+      assert.strictEqual(serialized.includes(CF_SECRET_PASS), false);
+      assert.strictEqual(serialized.includes(TEST_ADMIN_SECRET), false);
+      return `Admin auth, brute-force 429 & spike monitoring verified (events=${eData.events.length})`;
+    });
+
+    await runCheck('Atomic email notification lock prevents concurrent double-send & handles SMTP failure safely', async () => {
+      const dummyId = 'ENQ-20261209-LOCK01';
       const email = 'alerts.check@ecopark.in';
       const normalizedPhone = '+919823556677';
 
-      const before = enquirySecurity.checkEmailNotificationCooldown({ enquiryId: dummyId, email, normalizedPhone });
-      assert.strictEqual(before.allowed, true);
+      const [lockA, lockB] = await Promise.all([
+        enquirySecurity.claimEmailNotificationLock({ enquiryId: dummyId, email, normalizedPhone }),
+        enquirySecurity.claimEmailNotificationLock({ enquiryId: dummyId, email, normalizedPhone })
+      ]);
+      assert.strictEqual([lockA.allowed, lockB.allowed].filter(Boolean).length, 1, 'Expected strictly 1 concurrent email claim lock');
 
-      enquirySecurity.recordEmailNotificationSent({ enquiryId: dummyId, email, normalizedPhone });
+      // Simulate SMTP failure: release in-flight lock without marking permanent sent
+      await enquirySecurity.completeEmailNotificationLock({
+        enquiryId: dummyId,
+        email,
+        normalizedPhone,
+        sent: false,
+        errorReason: 'Simulated transient SMTP timeout'
+      });
 
-      const sameId = enquirySecurity.checkEmailNotificationCooldown({ enquiryId: dummyId, email: 'other@ecopark.in', normalizedPhone: '+919823556688' });
+      // Retry succeeds and marks permanent sent
+      const retryLock = await enquirySecurity.claimEmailNotificationLock({ enquiryId: dummyId, email, normalizedPhone });
+      assert.strictEqual(retryLock.allowed, true);
+      await enquirySecurity.completeEmailNotificationLock({ enquiryId: dummyId, email, normalizedPhone, sent: true });
+
+      const sameId = await enquirySecurity.claimEmailNotificationLock({ enquiryId: dummyId, email: 'other@ecopark.in', normalizedPhone: '+919823556688' });
       assert.strictEqual(sameId.allowed, false);
       assert.strictEqual(sameId.reason, 'duplicate_enquiry_id');
 
-      const sameContact = enquirySecurity.checkEmailNotificationCooldown({ enquiryId: 'ENQ-20261209-TEST02', email, normalizedPhone });
+      const sameContact = enquirySecurity.checkEmailNotificationCooldown({ enquiryId: 'ENQ-20261209-LOCK02', email, normalizedPhone });
       assert.strictEqual(sameContact.allowed, false);
       assert.strictEqual(sameContact.reason, 'email_notification_cooldown');
 
       const placeholderCheck = enquirySecurity.checkEmailNotificationCooldown({
-        enquiryId: 'ENQ-20261209-TEST03',
+        enquiryId: 'ENQ-20261209-LOCK03',
         email: 'no-email@starline.customer',
         normalizedPhone: '+919823556699'
       });
       assert.strictEqual(placeholderCheck.allowed, true);
-      return 'Per-ID and per-contact email cooldowns verified';
+      return 'Concurrent claim lock, failure recovery & contact cooldowns verified';
     });
 
   } finally {
