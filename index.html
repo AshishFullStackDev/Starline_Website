@@ -1200,6 +1200,7 @@
                     </div>
 
                     <form id="leadCaptureForm" class="lead-capture-form" novalidate>
+                        <input type="text" name="website_hp" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true">
                         <div class="lead-capture-group">
                             <label for="leadCaptureName" class="lead-capture-label">
                                 Full Name <span class="required" aria-hidden="true">*</span>
@@ -1247,12 +1248,15 @@
                             <div class="lead-field-error" id="leadCapturePhoneError" role="alert" aria-live="polite"></div>
                         </div>
 
+                        <div class="starline-turnstile-wrap" data-turnstile-form="lead-popup"></div>
+
                         <button type="submit" id="leadCaptureSubmitBtn" class="lead-capture-submit">
                             <span class="lead-btn-text">Submit Request &rarr;</span>
                             <span class="lead-btn-loader" style="display: none;">
                                 <span class="lead-spinner" aria-hidden="true"></span> Submitting...
                             </span>
                         </button>
+                        <div class="lead-capture-status" id="leadCaptureStatus" role="alert" aria-live="polite" style="display: none;"></div>
                         <p class="lead-capture-privacy">🔒 Your contact details are 100% confidential. No spam.</p>
                     </form>
                 </div>

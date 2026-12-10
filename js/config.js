@@ -137,15 +137,26 @@ var STARLINE_CONFIG = (typeof window !== 'undefined' && window.STARLINE_CONFIG) 
         return info.url || '';
     },
 
+    // ============================================================
+    // CLOUDFLARE TURNSTILE PUBLIC SITE KEY (OPTIONAL STATIC OVERRIDE)
+    // Dynamically fetched from /api/turnstile-config when empty
+    // ============================================================
+    turnstileSiteKey: '',
+
+    getTurnstileConfigUrl: function() {
+        const base = this.getBackendBaseUrl();
+        return base ? `${base}/api/turnstile-config` : '/api/turnstile-config';
+    },
+
     getEnquiryBackendUrl: function() {
         const base = this.getBackendBaseUrl();
         return base ? `${base}/api/enquiry` : '';
     },
 
-    // Function to dynamically resolve the appropriate enquiry endpoint
+    // Function to dynamically resolve the secured enquiry API endpoint
     getEnquiryApiUrl: function() {
         if (typeof window === 'undefined') {
-            return this.PRODUCTION_API_URL || 'direct-firebase';
+            return this.PRODUCTION_API_URL || '/api/enquiry';
         }
 
         if (window.__STARLINE_API_URL__) {
@@ -157,7 +168,7 @@ var STARLINE_CONFIG = (typeof window !== 'undefined' && window.STARLINE_CONFIG) 
             return backendUrl;
         }
 
-        return 'direct-firebase';
+        return '/api/enquiry';
     },
 
     // Base URL helper for server API endpoints (/api/health, /api/firebase-config)

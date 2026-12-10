@@ -15,11 +15,16 @@
         "product": { "type": "string", "maxLength": 120 },
         "message": { "type": "string", "maxLength": 2000 },
         "status": { "type": "string", "maxLength": 30 },
+        "spamStatus": { "type": "string", "enum": ["clean", "suspicious"], "maxLength": 24 },
+        "spamScore": { "type": "number" },
+        "spamReasons": { "type": "array" },
+        "turnstileVerified": { "type": "boolean" },
+        "submittedVia": { "type": "string", "maxLength": 32 },
         "createdAt": { "type": "string", "maxLength": 64 },
         "pageUrl": { "type": "string", "maxLength": 500 },
         "referrer": { "type": "string", "maxLength": 500 }
       },
-      "required": ["id", "formType", "name", "email", "phone", "message", "createdAt"]
+      "required": ["id", "formType", "name", "email", "phone", "message", "createdAt", "spamStatus", "turnstileVerified", "submittedVia"]
     },
     "Testimonial": {
       "title": "Testimonial",

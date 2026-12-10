@@ -138,144 +138,57 @@
     },
 
     /**
-     * Save enquiry directly to Firestore: enquiries/{documentId}
-     * Must strictly match deployed Firestore security rules:
-     * Required keys: id, formType, name, email, phone, message, createdAt
-     * Allowed optional keys: company, location, product, status
-     * Prohibited keys: pageUrl, referrer, or any undeclared fields
+     * Route enquiry submissions through the secured /api/enquiry backend pipeline
+     * so Turnstile verification, rate limiting, and anti-spam checks are never bypassed.
      */
     saveEnquiry: async function (payload) {
       if (!payload || typeof payload !== 'object') {
         throw new Error('Invalid submission payload');
       }
 
-      // 1. Validate inputs (Name, Email, Phone, Message)
-      const name = String(payload.name || '').trim();
-      const rawEmail = String(payload.email || '').trim().toLowerCase();
-      let email = rawEmail;
-      if (rawEmail && rawEmail !== 'no-email@starline.customer' && rawEmail !== 'not-provided@customer.com') {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(rawEmail)) {
-          const err = new Error('Please enter a valid email address.');
-          err.field = 'email';
-          throw err;
-        }
-      } else {
-        email = 'no-email@starline.customer';
-      }
-      const phone = String(payload.phone || '').trim();
-      const message = String(payload.message || '').trim();
+      const apiUrl = (typeof window !== 'undefined' && window.STARLINE_CONFIG && typeof window.STARLINE_CONFIG.getEnquiryApiUrl === 'function')
+        ? window.STARLINE_CONFIG.getEnquiryApiUrl()
+        : '/api/enquiry';
 
-      if (!name || name.length < 2) {
-        const err = new Error('Please enter your full name (minimum 2 characters).');
-        err.field = 'name';
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data || data.ok !== true) {
+        const err = new Error((data && data.error) || 'Unable to submit your enquiry right now. Please try again.');
+        err.status = response.status;
+        err.code = data && data.code;
         throw err;
       }
 
-      const phoneClean = phone.replace(/[^\d+]/g, '');
-      if (!phone || phoneClean.length < 8) {
-        const err = new Error('Please enter a valid phone number (minimum 8 digits).');
-        err.field = 'phone';
-        throw err;
-      }
-
-      if (!message || message.length < 2) {
-        const err = new Error('Please provide details about your project requirements.');
-        err.field = 'message';
-        throw err;
-      }
-
-      // 2. Load Firebase SDK
-      let sdk = null;
-      try {
-        sdk = await loadModularSdk();
-      } catch (loadErr) {
-        console.error('Failed to load Firebase SDK:', loadErr);
-      }
-
-      // 3. Generate unique enquiry document ID (Format: ENQ-YYYYMMDD-XXXXXX) with existence check
-      const rawId = payload.id && typeof payload.id === 'string' ? payload.id.trim() : '';
-      const documentId = await getUniqueDocumentId(sdk, rawId);
-
-      // 4. Construct exact document matching deployed Firestore rules
-      // STRICT: Must include ONLY the allowed keys defined in the rules
-      const cleanDoc = {
-        id: String(documentId).slice(0, 128),
-        formType: String(payload.formType || 'Get a Quote').slice(0, 64),
-        name: name.slice(0, 100),
-        email: email.slice(0, 120),
-        phone: phone.slice(0, 30),
-        message: message.slice(0, 2000),
-        company: String(payload.company || 'N/A').slice(0, 120),
-        location: String(payload.location || 'Not specified').slice(0, 120),
-        product: String(payload.product || 'General Adventure Project Enquiry').slice(0, 120),
-        status: String(payload.status || 'new').slice(0, 30),
-        createdAt: (sdk && sdk.serverTimestamp) ? sdk.serverTimestamp() : new Date().toISOString()
-      };
-
-      // 5. Save to Firestore: enquiries/{documentId}
-      let firestoreSaved = false;
-      if (sdk && sdk.db) {
+      // Trigger EmailJS fallback only if server approved clean submission and SMTP wasn't dispatched
+      if (!data.emailSent && data.allowClientEmail === true && data.spamStatus === 'clean' && typeof window !== 'undefined') {
         try {
-          const docRef = sdk.doc(sdk.db, 'enquiries', documentId);
-          await sdk.setDoc(docRef, cleanDoc);
-          firestoreSaved = true;
-          console.log(`✅ [StarlineFirebase] Enquiry successfully saved to Firestore: enquiries/${documentId}`);
-        } catch (fsErr) {
-          console.error('❌ [StarlineFirebase] Direct Firestore write error:', fsErr && fsErr.message ? fsErr.message : fsErr);
-          throw fsErr;
-        }
-      } else {
-        const connErr = new Error('Could not establish connection to Firebase Firestore. Please check your network and try again.');
-        console.error('❌ [StarlineFirebase]', connErr.message);
-        throw connErr;
-      }
-
-      // 6. Trigger EmailJS Client-Side Dispatch (Requirements #3, #4, #7, #8, #9, #10)
-      let emailResult = { sent: false, error: null };
-      try {
-        if (typeof window !== 'undefined') {
           if (!window.StarlineEmailJS) {
             try {
               await import('/js/emailjs-service.js');
             } catch (e) {}
           }
           if (window.StarlineEmailJS && typeof window.StarlineEmailJS.sendEnquiryEmail === 'function') {
-            emailResult = await window.StarlineEmailJS.sendEnquiryEmail(cleanDoc);
+            const emailRes = await window.StarlineEmailJS.sendEnquiryEmail(Object.assign({}, payload, {
+              id: data.enquiryId || data.id,
+              spamStatus: data.spamStatus,
+              turnstileVerified: true
+            }));
+            if (emailRes && emailRes.sent) {
+              data.emailSent = true;
+            }
           }
-        }
-      } catch (emailErr) {
-        console.warn('⚠️ [EmailJS Notice]: Dispatch note:', emailErr && emailErr.message ? emailErr.message : emailErr);
-        emailResult = { sent: false, error: emailErr && emailErr.message ? emailErr.message : 'Email dispatch error' };
+        } catch (emailErr) {}
       }
 
-      // 7. Save lead locally so it is permanently stored in browser
-      try {
-        const offlineKey = 'starline_enquiries_saved';
-        const existing = JSON.parse(localStorage.getItem(offlineKey) || '[]');
-        existing.unshift(Object.assign({}, cleanDoc, { 
-          savedAt: new Date().toISOString(),
-          firestoreSaved,
-          emailSent: emailResult.sent,
-          emailError: emailResult.error || null
-        }));
-        localStorage.setItem(offlineKey, JSON.stringify(existing.slice(0, 50)));
-      } catch (lsErr) {}
-
-      return {
-        ok: true,
-        id: documentId,
-        enquiryId: documentId,
-        firestoreSaved: true,
-        emailSent: emailResult.sent,
-        emailError: emailResult.error || null,
-        message: emailResult.sent
-          ? "Thank you! Your enquiry has been received and emailed to starlineadventure@gmail.com."
-          : "Thank you! Your enquiry has been safely received and stored in our database.",
-        customerMessage: emailResult.sent
-          ? "Thank you! Your enquiry has been safely saved in our system and an email was sent to starlineadventure@gmail.com."
-          : "Thank you! Your enquiry has been securely recorded. Our team will review your requirements and reach out to you shortly."
-      };
+      return data;
     }
   };
 

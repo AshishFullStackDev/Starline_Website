@@ -16,6 +16,7 @@ const { getAuth } = require('firebase/auth');
 const { generateChatReply, getGeminiStatus, initGeminiClient } = require('./gemini-service');
 const quizService = require('./quiz-service');
 const quizRealtime = require('./quiz-realtime');
+const enquirySecurity = require('./enquiry-security');
 initGeminiClient();
 
 const app = express();
@@ -55,12 +56,12 @@ app.use((req, res, next) => {
   // Preserves AI Studio preview iframe, Google Maps embeds, and Firebase SDK
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net https://www.googletagmanager.com",
+    "script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net https://www.googletagmanager.com https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://api.emailjs.com https://*.onrender.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
-    "frame-src 'self' https://maps.google.com https://*.firebaseapp.com https://accounts.google.com",
+    "connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://api.emailjs.com https://*.onrender.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://challenges.cloudflare.com",
+    "frame-src 'self' https://maps.google.com https://*.firebaseapp.com https://accounts.google.com https://challenges.cloudflare.com",
     "frame-ancestors 'self' https://*.google.com https://*.googleusercontent.com https://localhost.corp.google.com:26001 https://*.run.app"
   ].join('; ');
 
@@ -206,21 +207,10 @@ function getClientIp(req) {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
-// Enquiry rate limiter: max 5 requests per 10 minutes per IP
+// Enquiry rate limiter: 3 requests per 10 minutes per IP (enforced via enquiry-security)
 const enquiryRateLimitMap = new Map();
-const ENQUIRY_WINDOW_MS = 10 * 60 * 1000;
-const ENQUIRY_MAX_REQUESTS = 5;
-
-function checkEnquiryRateLimit(ip) {
-  const now = Date.now();
-  const timestamps = (enquiryRateLimitMap.get(ip) || []).filter(ts => now - ts < ENQUIRY_WINDOW_MS);
-  if (timestamps.length >= ENQUIRY_MAX_REQUESTS) {
-    return false;
-  }
-  timestamps.push(now);
-  enquiryRateLimitMap.set(ip, timestamps);
-  return true;
-}
+const ENQUIRY_WINDOW_MS = enquirySecurity.ENQUIRY_WINDOW_MS;
+const ENQUIRY_MAX_REQUESTS = enquirySecurity.ENQUIRY_MAX_REQUESTS;
 
 // Global API rate limiter: max 120 requests per 5 minutes per IP
 const apiRateLimitMap = new Map();
@@ -514,6 +504,11 @@ async function getNextUniqueEnquiryId(preferredId = null) {
 async function sendNotificationEmail(record) {
   if (!record) return { sent: false, reason: 'No record provided' };
 
+  if (record.spamStatus === 'suspicious' || record.status === 'flagged_spam') {
+    console.warn(`[Spam Protection]: Suppressed email notification for flagged enquiry [${record.id}].`);
+    return { sent: false, reason: 'Suppressed for flagged record', suppressed: true };
+  }
+
   // 1. Deduplication check
   if (record.id && sentEnquiryEmailIds.has(record.id)) {
     console.log(`[Deduplication]: Email already sent for enquiry [${record.id}]. Skipping duplicate.`);
@@ -522,6 +517,17 @@ async function sendNotificationEmail(record) {
   if (record.emailSent === true) {
     console.log(`[Deduplication]: Enquiry [${record.id}] already marked as sent. Skipping duplicate.`);
     return { sent: true, deduplicated: true };
+  }
+
+  const normalizedPhone = record.normalizedPhone || String(record.phone || '').replace(/[^\d+]/g, '');
+  const cooldownCheck = enquirySecurity.checkEmailNotificationCooldown({
+    enquiryId: record.id,
+    email: record.email,
+    normalizedPhone
+  });
+  if (!cooldownCheck.allowed) {
+    console.warn(`[Email Cooldown]: Notification skipped for [${record.id}] (${cooldownCheck.reason}).`);
+    return { sent: false, reason: cooldownCheck.reason, cooldown: true };
   }
 
   const { user: emailUser, pass: emailAppPassword, hasPassword, targetRecipient } = getEmailCredentials();
@@ -665,10 +671,15 @@ async function sendNotificationEmail(record) {
 
   const info = await transporter.sendMail(mailOptions);
 
-  // Record in memory to prevent duplicate sends
+  // Record in memory and persistent store to prevent duplicate/burst sends
   if (record.id) {
     sentEnquiryEmailIds.add(record.id);
   }
+  enquirySecurity.recordEmailNotificationSent({
+    enquiryId: record.id,
+    email: record.email,
+    normalizedPhone: record.normalizedPhone || String(record.phone || '').replace(/[^\d+]/g, '')
+  });
 
   console.log(`[Email Sent]: Dispatched notification for enquiry [${record.id}] to ${targetRecipient}. Message ID: ${info.messageId}`);
   return {
@@ -681,7 +692,14 @@ async function sendNotificationEmail(record) {
 async function sendCustomerConfirmationEmail(record) {
   const { user: emailUser, pass: emailAppPassword, hasPassword } = getEmailCredentials();
 
-  if (!hasPassword || !record.email || !record.email.includes('@')) {
+  const recipientEmail = String(record && record.email ? record.email : '').trim().toLowerCase();
+  if (
+    !hasPassword ||
+    !recipientEmail ||
+    !recipientEmail.includes('@') ||
+    recipientEmail === 'no-email@starline.customer' ||
+    recipientEmail === 'not-provided@customer.com'
+  ) {
     return { sent: false };
   }
 
@@ -794,6 +812,7 @@ https://starlineadventure.com
 // and triggers email notifications to starlineadventure@gmail.com
 // ============================================================
 let firestoreWatcherActive = false;
+let adminFirestoreDb = null;
 
 function initFirestoreEnquiryWatcher() {
   if (firestoreWatcherActive) return;
@@ -823,6 +842,8 @@ function initFirestoreEnquiryWatcher() {
 
     if (adminApp) {
       const aDb = getAdminFirestore(adminApp);
+      adminFirestoreDb = aDb;
+      enquirySecurity.setAdminFirestore(aDb);
       console.log('[Firestore Watcher]: Initializing server-side listener on enquiries collection...');
 
       aDb.collection('enquiries').onSnapshot(
@@ -833,12 +854,18 @@ function initFirestoreEnquiryWatcher() {
               const docData = change.doc.data() || {};
               const docId = change.doc.id;
 
-              // Check deduplication
-              if (docData.emailSent === true || sentEnquiryEmailIds.has(docId)) {
+              // Skip unverified or flagged/suspicious records
+              if (
+                docData.emailSent === true ||
+                sentEnquiryEmailIds.has(docId) ||
+                docData.spamStatus === 'suspicious' ||
+                docData.status === 'flagged_spam' ||
+                docData.turnstileVerified === false
+              ) {
                 return;
               }
 
-              console.log(`[Firestore Watcher]: Detected new Firestore enquiry [${docId}], dispatching email notification...`);
+              console.log(`[Firestore Watcher]: Detected new verified Firestore enquiry [${docId}], dispatching email notification...`);
               const sendResult = await sendNotificationEmail({ ...docData, id: docId });
 
               if (sendResult && sendResult.sent) {
@@ -909,158 +936,153 @@ function detectProductFromUrl(url) {
 }
 
 // ============================================================
-// 9. INPUT VALIDATION & ENQUIRY PROCESSING
+// 9. INPUT VALIDATION, TURNSTILE & ANTI-SPAM ENQUIRY PROCESSING
 // ============================================================
-function validateEnquiryPayload(body, defaultFormType = 'Contact Form', referer = '') {
-  let {
-    name,
-    email,
-    phone,
-    company,
-    location,
-    projectLocation,
-    projectType,
-    activities,
-    availableLand,
-    product,
-    message,
-    formType
-  } = body || {};
-
-  name = sanitizeInput(name);
-  email = String(email || '').trim().toLowerCase();
-  phone = sanitizeInput(phone);
-  message = sanitizeInput(message);
-  projectType = sanitizeInput(projectType);
-  activities = sanitizeInput(activities);
-  availableLand = sanitizeInput(availableLand);
-
-  // Optional/internal fields - never mandatory for the user
-  company = company ? sanitizeInput(company) : 'N/A';
-  location = sanitizeInput(location || projectLocation) || 'Not specified';
-  product = (product && sanitizeInput(product)) || activities || detectProductFromUrl(referer || body?.pageUrl) || 'General Adventure Project Quote';
-  const type = sanitizeInput(formType || defaultFormType);
-
-  // 1. Name validation (Mandatory)
-  if (!name || name.length < 2 || name.length > 100) {
-    return { valid: false, error: 'Please enter a valid full name (2 to 100 characters).' };
+function toFirestoreRestValue(val) {
+  if (val === null || val === undefined) return { nullValue: null };
+  if (typeof val === 'boolean') return { booleanValue: val };
+  if (typeof val === 'number') {
+    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
   }
-  if (/[\r\n\t\0]/.test(name)) {
-    return { valid: false, error: 'Invalid characters in name.' };
+  if (Array.isArray(val)) {
+    return {
+      arrayValue: {
+        values: val.map(item => toFirestoreRestValue(item))
+      }
+    };
   }
-
-  // 2. Email validation (Optional for legacy custom forms, validated strictly when provided)
-  const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
-  if (email && email !== 'no-email@starline.customer' && email !== 'not-provided@customer.com') {
-    if (email.length < 5 || email.length > 120 || !emailRegex.test(email) || /[\r\n]/.test(email)) {
-      return { valid: false, error: 'Please enter a valid email address.' };
-    }
-  } else if (!email) {
-    email = 'no-email@starline.customer';
-  }
-
-  // 3. Phone validation (Mandatory)
-  const phoneDigits = phone.replace(/[^\d]/g, '');
-  if (!phone || phoneDigits.length < 8 || phoneDigits.length > 15 || phone.length > 30 || !/^\+?[0-9\s\-()]{8,30}$/.test(phone)) {
-    return { valid: false, error: 'Please enter a valid phone number (8 to 15 digits).' };
-  }
-
-  // Build structured details into message when optional project fields are supplied
-  const extraDetails = [];
-  if (projectType) extraDetails.push(`Project Type: ${projectType}`);
-  if (activities) extraDetails.push(`Activities Interested In: ${activities}`);
-  if (availableLand) extraDetails.push(`Available Land: ${availableLand}`);
-
-  if (extraDetails.length > 0) {
-    const contextHeader = extraDetails.join(' | ');
-    message = message ? `${contextHeader}\n\n${message}` : contextHeader;
-  }
-
-  // 4. Message validation (Mandatory)
-  if (!message || message.length < 2) {
-    return { valid: false, error: 'Please enter your message or project requirements.' };
-  }
-  if (message.length > 2000) message = message.slice(0, 2000);
-
-  if (company.length > 120) company = company.slice(0, 120);
-  if (location.length > 120) location = location.slice(0, 120);
-  if (product.length > 120) product = product.slice(0, 120);
-
-  return {
-    valid: true,
-    data: {
-      name,
-      email,
-      phone,
-      company,
-      location,
-      product,
-      projectType,
-      activities,
-      availableLand,
-      message,
-      formType: type.slice(0, 64)
-    }
-  };
+  return { stringValue: String(val) };
 }
 
 async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
   const standardSuccessMsg = "Thank you for choosing Starline Adventures. We have received your enquiry and our team will get in touch with you shortly.";
+  const clientIp = getClientIp(req);
 
   try {
-    // 1. Honeypot anti-spam check
-    const hp = req.body.website_hp || req.body.hp_field || req.body.confirm_email;
-    if (hp) {
-      console.warn(`[Spam Blocked]: Honeypot triggered`);
-      return res.json({
-        ok: true,
-        enquiryId: generateEnquiryId(),
-        message: standardSuccessMsg,
-        customerMessage: standardSuccessMsg
+    // 1. Honeypot anti-spam check (reject immediately with HTTP 400)
+    const hpCheck = enquirySecurity.checkHoneypot(req.body);
+    if (hpCheck.triggered) {
+      enquirySecurity.logBlockedSpamAttempt({
+        ip: clientIp,
+        reason: `honeypot_triggered:${hpCheck.field}`,
+        formType: req.body?.formType || defaultFormType,
+        email: req.body?.email,
+        phone: req.body?.phone,
+        spamScore: 100,
+        reasons: ['honeypot_populated']
+      });
+      console.warn(`[Spam Blocked]: Honeypot field (${hpCheck.field}) populated`);
+      return res.status(400).json({
+        ok: false,
+        code: 'BOT_DETECTED',
+        error: 'Automated spam submission rejected.'
       });
     }
 
-    // 2. Rate Limiting Check
-    const clientIp = getClientIp(req);
-    if (!checkEnquiryRateLimit(clientIp)) {
-      console.warn(`[Rate Limit Exceeded]: Too many enquiry submissions from client`);
+    // 2. Distributed Rate Limiting Check (3 submissions per IP per 10 minutes)
+    const rateCheck = await enquirySecurity.checkEnquiryRateLimitDistributed(clientIp);
+    if (!rateCheck.allowed) {
+      res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds || 600));
+      console.warn(`[Rate Limit Exceeded]: Blocked enquiry burst (retry in ${rateCheck.retryAfterSeconds}s)`);
       return res.status(429).json({
         ok: false,
+        code: 'RATE_LIMITED',
+        retryAfterSeconds: rateCheck.retryAfterSeconds,
         error: 'Too many enquiry submissions from your connection. Please wait a few minutes before submitting again.'
       });
     }
 
-    // 3. Server-side Input Validation
-    const validation = validateEnquiryPayload(req.body, defaultFormType, req.headers.referer);
-    if (!validation.valid) {
-      return res.status(400).json({ ok: false, error: validation.error });
-    }
-
-    const { name, email, phone, company, location, product, message, formType } = validation.data;
-
-    // 4. Duplicate Submission Protection
-    const cleanPhone = phone.replace(/[^\d+]/g, '');
-    const fingerprint = `${email}|${cleanPhone}|${message.slice(0, 50).toLowerCase()}`;
-    const duplicateEnquiryId = checkDuplicateSubmission(fingerprint);
-
-    if (duplicateEnquiryId) {
-      console.log(`[Duplicate Submission Prevented]: Returning existing ID [${duplicateEnquiryId}]`);
-      return res.json({
-        ok: true,
-        id: duplicateEnquiryId,
-        enquiryId: duplicateEnquiryId,
-        message: standardSuccessMsg,
-        customerMessage: standardSuccessMsg
+    // 3. Cloudflare Turnstile Server-Side Verification (prevents bypass & token reuse)
+    const turnstileToken = enquirySecurity.extractTurnstileToken(req.body);
+    const turnstileResult = await enquirySecurity.verifyTurnstileToken(turnstileToken, clientIp);
+    if (!turnstileResult.ok) {
+      enquirySecurity.logBlockedSpamAttempt({
+        ip: clientIp,
+        reason: turnstileResult.code || 'turnstile_failed',
+        formType: req.body?.formType || defaultFormType,
+        email: req.body?.email,
+        phone: req.body?.phone,
+        spamScore: 90,
+        reasons: [turnstileResult.code || 'turnstile_failed']
+      });
+      return res.status(turnstileResult.httpStatus || 403).json({
+        ok: false,
+        code: turnstileResult.code || 'TURNSTILE_FAILED',
+        error: turnstileResult.error || 'Security verification failed. Please complete the CAPTCHA check and try again.'
       });
     }
 
-    // 5. Generate Unique Enquiry ID (Format: ENQ-YYYYMMDD-XXXXXX) with Collision Check
-    const incomingId = (req.body && typeof req.body.id === 'string' && /^[a-zA-Z0-9_\-]+$/.test(req.body.id.trim()))
+    // 4. Server-side Strict Input Validation & Spam Scoring
+    const validation = enquirySecurity.validateAndAnalyzeEnquiry(
+      req.body,
+      defaultFormType,
+      req.headers.referer,
+      detectProductFromUrl
+    );
+    if (!validation.valid) {
+      enquirySecurity.logBlockedSpamAttempt({
+        ip: clientIp,
+        reason: validation.isSpamRejected ? 'spam_heuristics_rejected' : 'validation_failed',
+        formType: req.body?.formType || defaultFormType,
+        email: req.body?.email,
+        phone: req.body?.phone,
+        spamScore: validation.spamScore || 0,
+        reasons: validation.spamReasons || [validation.error]
+      });
+      return res.status(400).json({
+        ok: false,
+        code: validation.isSpamRejected ? 'SPAM_DETECTED' : 'VALIDATION_ERROR',
+        error: validation.error
+      });
+    }
+
+    const {
+      name,
+      email,
+      phone,
+      normalizedPhone,
+      company,
+      location,
+      product,
+      message,
+      formType
+    } = validation.data;
+    const { spamStatus, spamScore, spamReasons } = validation;
+
+    // 5. Duplicate Email / Phone / Rapid Repeat Protection
+    const dupCheck = enquirySecurity.checkDuplicateContactSubmission({
+      email,
+      normalizedPhone,
+      message
+    });
+    if (dupCheck.duplicate) {
+      res.setHeader('Retry-After', String(dupCheck.retryAfterSeconds || 120));
+      enquirySecurity.logBlockedSpamAttempt({
+        ip: clientIp,
+        reason: dupCheck.reason,
+        formType,
+        email,
+        phone,
+        spamScore: 50,
+        reasons: [dupCheck.reason]
+      });
+      return res.status(429).json({
+        ok: false,
+        code: 'DUPLICATE_SUBMISSION',
+        reason: dupCheck.reason,
+        retryAfterSeconds: dupCheck.retryAfterSeconds,
+        error: dupCheck.error
+      });
+    }
+
+    // 6. Generate Unique Enquiry ID (Format: ENQ-YYYYMMDD-XXXXXX)
+    const incomingId = (req.body && typeof req.body.id === 'string' && /^ENQ-[0-9]{8}-[A-Z0-9]{6}$/.test(req.body.id.trim()))
       ? req.body.id.trim()
       : null;
     const enquiryId = await getNextUniqueEnquiryId(incomingId);
     const pageUrl = sanitizeInput(req.body.pageUrl || req.headers.referer || 'Website Direct');
     const referrer = sanitizeInput(req.body.referrer || req.headers.referer || 'Direct');
+    const recordStatus = spamStatus === 'suspicious' ? 'flagged_spam' : 'new';
 
     const enquiryRecord = {
       id: enquiryId,
@@ -1068,23 +1090,24 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
       name,
       email,
       phone,
+      normalizedPhone,
       message,
       createdAt: (typeof req.body.createdAt === 'string' && req.body.createdAt.length <= 64) ? req.body.createdAt : new Date().toISOString(),
-      status: 'new',
+      status: recordStatus,
+      spamStatus,
+      spamScore,
+      spamReasons,
+      turnstileVerified: true,
+      submittedVia: 'api_v2',
       pageUrl,
       referrer
     };
 
-    // Attach internal context if present
     if (product) enquiryRecord.product = product;
     if (company && company !== 'N/A') enquiryRecord.company = company;
     if (location && location !== 'Not specified') enquiryRecord.location = location;
 
-    // 6. Save Permanently in Firestore
-    // Strictly adhere to firestore.rules isValidEnquiry schema:
-    // Required keys: id, formType, name, email, phone, message, createdAt
-    // Allowed optional keys: company, location, product, status
-    // Prohibited keys: pageUrl, referrer (kept in enquiryRecord for email & local store)
+    // 7. Persist Validated Enquiry to Firestore
     const firestoreData = {
       id: String(enquiryId).slice(0, 128),
       formType: String(formType || 'Get a Quote').slice(0, 64),
@@ -1093,7 +1116,12 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
       phone: String(phone).slice(0, 30),
       message: String(message).slice(0, 2000),
       createdAt: enquiryRecord.createdAt,
-      status: 'new'
+      status: recordStatus,
+      spamStatus,
+      spamScore: Number(spamScore || 0),
+      spamReasons: Array.isArray(spamReasons) ? spamReasons.slice(0, 10).map(r => String(r).slice(0, 64)) : [],
+      turnstileVerified: true,
+      submittedVia: 'api_v2'
     };
     if (product && product !== 'General Adventure Project Quote') {
       firestoreData.product = String(product).slice(0, 120);
@@ -1106,13 +1134,25 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
     }
 
     let firestoreSaved = false;
-    // Method A: Firestore REST API (Fastest and 100% reliable in Node.js)
-    if (firebaseConfig && firebaseConfig.projectId && firebaseConfig.apiKey) {
+
+    // Method 0: Firebase Admin SDK (privileged write when service account is configured)
+    if (adminFirestoreDb) {
+      try {
+        await adminFirestoreDb.collection('enquiries').doc(enquiryId).set(firestoreData);
+        firestoreSaved = true;
+        console.log(`[Firestore Admin Success]: Persisted enquiry [${enquiryId}] (spamStatus=${spamStatus})`);
+      } catch (adminErr) {
+        console.warn(`[Firestore Admin Warning]: Status for [${enquiryId}]:`, adminErr.message);
+      }
+    }
+
+    // Method A: Firestore REST API (Properly typed values matching firestore.rules)
+    if (!firestoreSaved && firebaseConfig && firebaseConfig.projectId && firebaseConfig.apiKey) {
       try {
         const restUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/enquiries?documentId=${encodeURIComponent(enquiryId)}&key=${firebaseConfig.apiKey}`;
         const fields = {};
         for (const [k, v] of Object.entries(firestoreData)) {
-          fields[k] = { stringValue: String(v) };
+          fields[k] = toFirestoreRestValue(v);
         }
         const restRes = await fetch(restUrl, {
           method: 'POST',
@@ -1121,8 +1161,7 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
         });
         if (restRes.ok) {
           firestoreSaved = true;
-          console.log(`[Firestore REST Success]: Persisted enquiry [${enquiryId}]`);
-          recordSubmissionFingerprint(fingerprint, enquiryId);
+          console.log(`[Firestore REST Success]: Persisted enquiry [${enquiryId}] (spamStatus=${spamStatus})`);
         } else {
           const errText = await restRes.text().catch(() => '');
           console.warn(`[Firestore REST Warning]: Status ${restRes.status} for [${enquiryId}]: ${errText}`);
@@ -1141,49 +1180,68 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
         );
         await Promise.race([setDoc(docRef, firestoreData), timeoutPromise]);
         firestoreSaved = true;
-        console.log(`[Firestore Modular Success]: Persisted enquiry [${enquiryId}]`);
-        recordSubmissionFingerprint(fingerprint, enquiryId);
+        console.log(`[Firestore Modular Success]: Persisted enquiry [${enquiryId}] (spamStatus=${spamStatus})`);
       } catch (fsErr) {
         console.warn(`[Firestore Notice]: Persistence note for [${enquiryId}]:`, fsErr.message);
       }
     }
 
-    // Also persist in server-side secure store
+    // Record duplicate-contact guard & server-side secure store
+    enquirySecurity.recordContactSubmission({ enquiryId, email, normalizedPhone, message });
     saveEnquirySecurely(enquiryRecord);
 
-    // 7. Dispatch Notification Email
+    // 8. Dispatch Notification Email ONLY for clean, verified enquiries respecting cooldown
     let emailSent = false;
     let emailError = null;
-    try {
-      const emailStatus = await sendNotificationEmail(enquiryRecord);
-      emailSent = Boolean(emailStatus && emailStatus.sent);
-      if (emailSent) {
-        console.log(`[Email Sent]: Dispatched ${formType} notification for [${enquiryId}] to starlineadventure@gmail.com`);
-      } else {
-        emailError = (emailStatus && emailStatus.reason) || 'Email could not be dispatched';
-        console.warn(`[Email Warning]: Enquiry [${enquiryId}] notification not sent: ${emailError}`);
-      }
-    } catch (mailErr) {
-      const appPass = process.env.EMAIL_APP_PASSWORD || '';
-      const safeErrMsg = mailErr && mailErr.message
-        ? (appPass ? mailErr.message.replace(new RegExp(appPass.trim().replace(/\s+/g, ''), 'g'), '***') : mailErr.message)
-        : 'Mail error';
-      emailError = safeErrMsg;
-      console.error(`[Email Error]: Notification error for [${enquiryId}]:`, safeErrMsg);
-    }
+    let allowClientEmail = false;
 
-    // Dispatch Customer Confirmation Email (Asynchronous, non-blocking)
-    sendCustomerConfirmationEmail(enquiryRecord).catch(custMailErr => {
-      const appPass = process.env.EMAIL_APP_PASSWORD || '';
-      const safeErrMsg = custMailErr && custMailErr.message
-        ? (appPass ? custMailErr.message.replace(new RegExp(appPass.trim().replace(/\s+/g, ''), 'g'), '***') : custMailErr.message)
-        : 'Customer confirmation error';
-      console.warn(`[Customer Mail Warning]: Confirmation notice for [${enquiryId}]:`, safeErrMsg);
-    });
+    if (spamStatus === 'clean') {
+      const emailCooldown = enquirySecurity.checkEmailNotificationCooldown({
+        enquiryId,
+        email,
+        normalizedPhone
+      });
+
+      if (emailCooldown.allowed) {
+        try {
+          const emailStatus = await sendNotificationEmail(enquiryRecord);
+          emailSent = Boolean(emailStatus && emailStatus.sent);
+          if (emailSent) {
+            console.log(`[Email Sent]: Dispatched ${formType} notification for [${enquiryId}] to starlineadventure@gmail.com`);
+          } else {
+            emailError = (emailStatus && emailStatus.reason) || 'Email could not be dispatched';
+            allowClientEmail = !emailStatus?.cooldown && !emailStatus?.suppressed;
+            console.warn(`[Email Warning]: Enquiry [${enquiryId}] notification not sent: ${emailError}`);
+          }
+        } catch (mailErr) {
+          const appPass = process.env.EMAIL_APP_PASSWORD || '';
+          const safeErrMsg = mailErr && mailErr.message
+            ? (appPass ? mailErr.message.replace(new RegExp(appPass.trim().replace(/\s+/g, ''), 'g'), '***') : mailErr.message)
+            : 'Mail error';
+          emailError = safeErrMsg;
+          allowClientEmail = true;
+          console.error(`[Email Error]: Notification error for [${enquiryId}]:`, safeErrMsg);
+        }
+
+        // Dispatch Customer Confirmation Email only for real customer emails
+        sendCustomerConfirmationEmail(enquiryRecord).catch(custMailErr => {
+          const appPass = process.env.EMAIL_APP_PASSWORD || '';
+          const safeErrMsg = custMailErr && custMailErr.message
+            ? (appPass ? custMailErr.message.replace(new RegExp(appPass.trim().replace(/\s+/g, ''), 'g'), '***') : custMailErr.message)
+            : 'Customer confirmation error';
+          console.warn(`[Customer Mail Warning]: Confirmation notice for [${enquiryId}]:`, safeErrMsg);
+        });
+      } else {
+        emailError = 'Notification cooldown active';
+        console.warn(`[Email Cooldown]: Notification skipped for [${enquiryId}] (${emailCooldown.reason})`);
+      }
+    } else {
+      console.warn(`[Spam Quarantined]: Saved suspicious enquiry [${enquiryId}] (${spamReasons.join(', ')}) without sending notification email.`);
+    }
 
     // Never falsely report success if configured Firestore persistence AND email notification both failed
     const firebaseConfigured = Boolean(firebaseConfig && firebaseConfig.projectId);
-    if (firebaseConfigured && !firestoreSaved && !emailSent) {
+    if (firebaseConfigured && !firestoreSaved && !emailSent && spamStatus === 'clean') {
       return res.status(502).json({
         ok: false,
         error: 'Unable to save your enquiry to our database right now. Please retry or contact us directly on WhatsApp (+91-94249-04000).'
@@ -1199,10 +1257,12 @@ async function handleSubmission(req, res, defaultFormType = 'Contact Form') {
       ok: true,
       id: enquiryId,
       enquiryId: enquiryId,
+      spamStatus,
       message: standardSuccessMsg,
       customerMessage: standardSuccessMsg,
       firestoreSaved,
       emailSent,
+      allowClientEmail,
       ...(emailError ? { emailError } : {})
     });
   } catch (err) {
@@ -1340,6 +1400,20 @@ app.get('/api/firebase-config', (req, res) => {
       messagingSenderId: firebaseConfig.messagingSenderId,
       oAuthClientId: firebaseConfig.oAuthClientId
     }
+  });
+});
+
+// Public Cloudflare Turnstile configuration endpoint (site key only, never secret key)
+app.get('/api/turnstile-config', (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
+  const cfg = enquirySecurity.getTurnstileConfig();
+  return res.json({
+    ok: true,
+    configured: cfg.configured,
+    siteKey: cfg.siteKey
   });
 });
 

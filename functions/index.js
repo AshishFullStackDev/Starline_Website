@@ -57,7 +57,12 @@ function formatCreatedAt(createdAt) {
  * Cloud Function execution is bypassed.
  */
 exports.sendEnquiryNotification = onDocumentCreated('enquiries/{enquiryId}', async (event) => {
-  console.log(`[Notice]: Enquiry document detected: ${event.params ? event.params.enquiryId : 'unknown'}. Email delivery is handled client-side via EmailJS.`);
-  return { bypassed: true, handler: 'emailjs' };
+  const data = event && event.data && typeof event.data.data === 'function' ? event.data.data() : {};
+  if (data && (data.spamStatus === 'suspicious' || data.status === 'flagged_spam' || data.turnstileVerified === false)) {
+    console.warn(`[Spam Protection]: Skipped notification for flagged enquiry: ${event.params ? event.params.enquiryId : 'unknown'}`);
+    return { bypassed: true, reason: 'spam_flagged' };
+  }
+  console.log(`[Notice]: Enquiry document detected: ${event.params ? event.params.enquiryId : 'unknown'}. Email delivery is handled by secured backend pipeline.`);
+  return { bypassed: true, handler: 'backend_secured' };
 });
 

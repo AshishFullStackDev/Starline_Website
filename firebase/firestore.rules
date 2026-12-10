@@ -35,21 +35,26 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // Enquiry validation
-    function isValidEnquiry(data) {
-      return data.keys().hasAll(['id', 'formType', 'name', 'email', 'phone', 'message', 'createdAt'])
-        && data.keys().hasOnly(['id', 'formType', 'name', 'email', 'phone', 'company', 'location', 'product', 'message', 'createdAt', 'status'])
-        && data.id is string && data.id.size() <= 128
-        && data.formType is string && data.formType.size() <= 64
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
-        && data.email is string && data.email.size() > 0 && data.email.size() <= 120
-        && data.phone is string && data.phone.size() > 0 && data.phone.size() <= 30
-        && data.message is string && data.message.size() > 0 && data.message.size() <= 2000
-        && ((data.createdAt is timestamp && data.createdAt == request.time) || (data.createdAt is string && data.createdAt.size() <= 64))
+    // Enquiry validation (requires verified server-pipeline schema)
+    function isValidEnquiry(data, enquiryId) {
+      return data.keys().hasAll(['id', 'formType', 'name', 'email', 'phone', 'message', 'createdAt', 'spamStatus', 'turnstileVerified', 'submittedVia'])
+        && data.keys().hasOnly(['id', 'formType', 'name', 'email', 'phone', 'company', 'location', 'product', 'message', 'createdAt', 'status', 'spamStatus', 'spamScore', 'spamReasons', 'turnstileVerified', 'submittedVia'])
+        && data.id is string && data.id == enquiryId && data.id.matches('^ENQ-[0-9]{8}-[A-Z0-9]{6}$')
+        && data.formType is string && data.formType.size() >= 2 && data.formType.size() <= 64
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 30
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+        && ((data.createdAt is timestamp && data.createdAt == request.time) || (data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64))
         && (!('location' in data) || (data.location is string && data.location.size() <= 120))
         && (!('product' in data) || (data.product is string && data.product.size() <= 120))
         && (!('company' in data) || (data.company is string && data.company.size() <= 120))
-        && (!('status' in data) || (data.status is string && data.status.size() <= 30));
+        && (!('status' in data) || (data.status is string && data.status in ['new', 'flagged_spam', 'contacted', 'closed']))
+        && data.spamStatus is string && data.spamStatus in ['clean', 'suspicious']
+        && (!('spamScore' in data) || ((data.spamScore is int || data.spamScore is number) && data.spamScore >= 0 && data.spamScore < 60))
+        && (!('spamReasons' in data) || (data.spamReasons is list && data.spamReasons.size() <= 10 && (data.spamReasons.size() == 0 || data.spamReasons[0] is string)))
+        && data.turnstileVerified is bool && data.turnstileVerified == true
+        && data.submittedVia is string && data.submittedVia == 'api_v2';
     }
 
     // Testimonial validation
@@ -268,7 +273,7 @@ service cloud.firestore {
 
     // Enquiries collection rules - Customer records must NOT be publicly readable.
     match /enquiries/{enquiryId} {
-      allow create: if isValidId(enquiryId) && isValidEnquiry(incoming());
+      allow create: if isValidId(enquiryId) && isValidEnquiry(incoming(), enquiryId);
       allow get, list, update, delete: if isAdmin();
     }
 

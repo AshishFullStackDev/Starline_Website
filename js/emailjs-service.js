@@ -99,6 +99,50 @@
     return `ENQ-${dateStr}-${randStr}`;
   }
 
+  const EMAIL_COOLDOWN_MS = 15 * 60 * 1000;
+
+  function getCooldownMap() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('starline_emailjs_cooldowns') || '{}');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function isContactInCooldown(email, phone) {
+    const now = Date.now();
+    const map = getCooldownMap();
+    const normPhone = String(phone || '').replace(/[^\d]/g, '').slice(-10);
+    const normEmail = (email && email !== 'no-email@starline.customer' && email !== 'not-provided@customer.com')
+      ? String(email).trim().toLowerCase()
+      : '';
+    if (normEmail && map[`e:${normEmail}`] && now - map[`e:${normEmail}`] < EMAIL_COOLDOWN_MS) {
+      return true;
+    }
+    if (normPhone && map[`p:${normPhone}`] && now - map[`p:${normPhone}`] < EMAIL_COOLDOWN_MS) {
+      return true;
+    }
+    return false;
+  }
+
+  function recordContactCooldown(email, phone) {
+    try {
+      const now = Date.now();
+      const map = getCooldownMap();
+      for (const [k, ts] of Object.entries(map)) {
+        if (!ts || now - ts > EMAIL_COOLDOWN_MS) delete map[k];
+      }
+      const normPhone = String(phone || '').replace(/[^\d]/g, '').slice(-10);
+      const normEmail = (email && email !== 'no-email@starline.customer' && email !== 'not-provided@customer.com')
+        ? String(email).trim().toLowerCase()
+        : '';
+      if (normEmail) map[`e:${normEmail}`] = now;
+      if (normPhone) map[`p:${normPhone}`] = now;
+      localStorage.setItem('starline_emailjs_cooldowns', JSON.stringify(map));
+    } catch (e) {}
+  }
+
   /**
    * Dispatch Enquiry Email via EmailJS
    * @param {Object} data - { id, name, email, phone, message, product, company, location, formType }
@@ -109,9 +153,16 @@
       return { sent: false, error: 'Invalid enquiry payload' };
     }
 
-    const enquiryId = String(data.id || data.enquiryId || '').trim();
+    if (data.spamStatus === 'suspicious' || data.status === 'flagged_spam' || data.turnstileVerified === false) {
+      return { sent: false, error: 'Email blocked for flagged or unverified enquiry' };
+    }
 
-    // 1. Duplicate Prevention
+    const enquiryId = String(data.id || data.enquiryId || '').trim();
+    if (!/^ENQ-[0-9]{8}-[A-Z0-9]{6}$/.test(enquiryId)) {
+      return { sent: false, error: 'Missing verified enquiry reference ID' };
+    }
+
+    // 1. Duplicate & Cooldown Prevention
     if (enquiryId && sentEnquiryIds.has(enquiryId)) {
       console.log(`[EmailJS]: Enquiry [${enquiryId}] already emailed. Skipping duplicate.`);
       return { sent: false, duplicate: true, message: 'Already sent' };
@@ -120,26 +171,31 @@
     const config = getEmailJsConfig();
 
     const name = String(data.name || '').trim();
-    const email = String(data.email || '').trim().toLowerCase();
+    const rawEmail = String(data.email || '').trim().toLowerCase();
+    const isPlaceholderEmail = !rawEmail || rawEmail === 'no-email@starline.customer' || rawEmail === 'not-provided@customer.com';
+    const email = isPlaceholderEmail ? 'no-email@starline.customer' : rawEmail;
     const phone = String(data.phone || '').trim();
     const message = String(data.message || '').trim();
     const rawProduct = String(data.product || '').trim();
     const product = (rawProduct && rawProduct !== 'General Adventure Project Enquiry') ? rawProduct : '';
 
+    if (isContactInCooldown(email, phone)) {
+      console.log(`[EmailJS]: Cooldown active for enquiry [${enquiryId}]. Skipping burst email.`);
+      return { sent: false, duplicate: true, error: 'Email cooldown active' };
+    }
+
     // 2. Prepare Template Parameters (EmailJS Variables)
-    // - name, email, phone, message, enquiry_id, product (only when available)
-    // - to_email: starlineadventure@gmail.com
-    // - reply_to: {{email}}
+    const replyToAddress = isPlaceholderEmail ? (config.recipientEmail || 'starlineadventure@gmail.com') : email;
     const templateParams = {
       name: name,
       email: email,
       phone: phone,
       message: message,
-      enquiry_id: enquiryId || generateEnquiryId(),
+      enquiry_id: enquiryId,
       product: product,
       to_email: config.recipientEmail || 'starlineadventure@gmail.com',
-      reply_to: email,
-      replyTo: email,
+      reply_to: replyToAddress,
+      replyTo: replyToAddress,
       // Compatibility aliases
       from_name: name,
       from_email: email,
@@ -206,9 +262,10 @@
       }
     }
 
-    // 5. Update deduplication on success
+    // 5. Update deduplication & cooldown on success
     if (sentSuccessfully && enquiryId) {
       sentEnquiryIds.add(enquiryId);
+      recordContactCooldown(email, phone);
       try {
         sessionStorage.setItem('starline_emailjs_sent', JSON.stringify(Array.from(sentEnquiryIds).slice(-50)));
       } catch (e) {}

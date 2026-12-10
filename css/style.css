@@ -15629,3 +15629,46 @@ body.lead-popup-open .starline-ai-assistant-float {
     }
 }
 
+/* ============================================================
+   ANTI-SPAM HONEYPOT & CLOUDFLARE TURNSTILE CONTAINERS
+   ============================================================ */
+.hp-field {
+    position: absolute !important;
+    left: -9999px !important;
+    top: -9999px !important;
+    width: 1px !important;
+    height: 1px !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    overflow: hidden !important;
+}
+
+.starline-turnstile-wrap {
+    margin: 12px 0 16px;
+    min-height: 66px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+}
+
+.lead-capture-status {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    text-align: left;
+}
+
+.lead-capture-status.error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+}
+
+.lead-capture-status.loading {
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #9a3412;
+}

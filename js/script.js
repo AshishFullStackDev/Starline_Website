@@ -1097,7 +1097,316 @@ function detectProductFromUrl(url) {
     return 'General Adventure Project Quote';
 }
 
-// Main form submission handler - Send to Node.js server with validation, loading state, error handling, and confirmation modal
+// ============================================================
+// CENTRALIZED ANTI-SPAM & CLOUDFLARE TURNSTILE MANAGER
+// Protects all enquiry forms & popups uniformly
+// ============================================================
+const StarlineSecurity = (function () {
+    let configPromise = null;
+    let scriptPromise = null;
+    const formTokens = new WeakMap();
+
+    function normalizeBaseConfig() {
+        const staticKey = (typeof window !== 'undefined' && (window.__STARLINE_TURNSTILE_SITE_KEY__ || (window.STARLINE_CONFIG && window.STARLINE_CONFIG.turnstileSiteKey))) || '';
+        return String(staticKey || '').trim();
+    }
+
+    async function getTurnstileConfig() {
+        const overrideKey = normalizeBaseConfig();
+        if (overrideKey) {
+            return { ok: true, configured: true, siteKey: overrideKey };
+        }
+        if (configPromise) return configPromise;
+
+        const url = (typeof window !== 'undefined' && window.STARLINE_CONFIG && typeof window.STARLINE_CONFIG.getTurnstileConfigUrl === 'function')
+            ? window.STARLINE_CONFIG.getTurnstileConfigUrl()
+            : '/api/turnstile-config';
+
+        configPromise = fetch(url, { headers: { 'Accept': 'application/json' } })
+            .then(r => r.json())
+            .then(data => ({
+                ok: Boolean(data && data.ok),
+                configured: Boolean(data && data.configured && data.siteKey),
+                siteKey: String((data && data.siteKey) || '').trim()
+            }))
+            .catch(() => ({ ok: false, configured: false, siteKey: '' }));
+
+        return configPromise;
+    }
+
+    function loadTurnstileScript() {
+        if (typeof window === 'undefined') return Promise.resolve(null);
+        if (window.turnstile && typeof window.turnstile.render === 'function') {
+            return Promise.resolve(window.turnstile);
+        }
+        if (scriptPromise) return scriptPromise;
+
+        scriptPromise = new Promise(resolve => {
+            const existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile/v0/api.js"]');
+            if (existing) {
+                const waitReady = setInterval(() => {
+                    if (window.turnstile && typeof window.turnstile.render === 'function') {
+                        clearInterval(waitReady);
+                        resolve(window.turnstile);
+                    }
+                }, 80);
+                setTimeout(() => { clearInterval(waitReady); resolve(window.turnstile || null); }, 8000);
+                return;
+            }
+
+            window.__onStarlineTurnstileLoad = function () {
+                resolve(window.turnstile || null);
+            };
+            const script = document.createElement('script');
+            script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__onStarlineTurnstileLoad';
+            script.async = true;
+            script.defer = true;
+            script.onerror = () => resolve(null);
+            document.head.appendChild(script);
+        });
+
+        return scriptPromise;
+    }
+
+    function ensureHoneypot(form) {
+        if (!form) return null;
+        let hp = form.querySelector('input[name="website_hp"]');
+        if (!hp) {
+            hp = document.createElement('input');
+            hp.type = 'text';
+            hp.name = 'website_hp';
+            hp.className = 'hp-field';
+            hp.tabIndex = -1;
+            hp.autocomplete = 'off';
+            hp.setAttribute('aria-hidden', 'true');
+            form.prepend(hp);
+        }
+        return hp;
+    }
+
+    function ensureTurnstileContainer(form) {
+        if (!form) return null;
+        let wrap = form.querySelector('.starline-turnstile-wrap');
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.className = 'starline-turnstile-wrap';
+            const submitBtn = form.querySelector('button[type="submit"], .submit-btn, .quote-submit-btn, .lead-capture-submit');
+            if (submitBtn && submitBtn.parentElement === form) {
+                form.insertBefore(wrap, submitBtn);
+            } else {
+                form.appendChild(wrap);
+            }
+        }
+        return wrap;
+    }
+
+    async function attachToForm(form) {
+        if (!form) return;
+        ensureHoneypot(form);
+        if (!form.dataset.renderedAt) {
+            form.dataset.renderedAt = String(Date.now());
+        }
+
+        const wrap = ensureTurnstileContainer(form);
+        if (!wrap) return;
+
+        const cfg = await getTurnstileConfig();
+        if (!cfg.configured || !cfg.siteKey) {
+            wrap.dataset.turnstileState = 'unconfigured';
+            return;
+        }
+
+        const turnstile = await loadTurnstileScript();
+        if (!turnstile || typeof turnstile.render !== 'function') {
+            wrap.dataset.turnstileState = 'script-unavailable';
+            return;
+        }
+
+        if (form.dataset.turnstileWidgetId) {
+            return;
+        }
+
+        wrap.innerHTML = '';
+        try {
+            const widgetId = turnstile.render(wrap, {
+                sitekey: cfg.siteKey,
+                theme: 'light',
+                size: 'flexible',
+                callback: function (token) {
+                    formTokens.set(form, token || '');
+                },
+                'expired-callback': function () {
+                    formTokens.set(form, '');
+                },
+                'error-callback': function () {
+                    formTokens.set(form, '');
+                }
+            });
+            form.dataset.turnstileWidgetId = String(widgetId);
+            wrap.dataset.turnstileState = 'ready';
+        } catch (err) {
+            console.warn('[Turnstile]: Render notice:', err && err.message ? err.message : err);
+        }
+    }
+
+    function getTurnstileToken(form) {
+        if (!form) return '';
+        const hiddenInput = form.querySelector('input[name="cf-turnstile-response"]');
+        if (hiddenInput && hiddenInput.value && hiddenInput.value.trim()) {
+            return hiddenInput.value.trim();
+        }
+        if (window.turnstile && form.dataset.turnstileWidgetId) {
+            try {
+                const tok = window.turnstile.getResponse(form.dataset.turnstileWidgetId);
+                if (tok && tok.trim()) return tok.trim();
+            } catch (e) {}
+        }
+        return (formTokens.get(form) || '').trim();
+    }
+
+    function resetTurnstile(form) {
+        if (!form) return;
+        formTokens.set(form, '');
+        if (window.turnstile && form.dataset.turnstileWidgetId) {
+            try {
+                window.turnstile.reset(form.dataset.turnstileWidgetId);
+            } catch (e) {}
+        }
+    }
+
+    function isRepeatedOrSequentialDigits(digits) {
+        if (!digits || digits.length < 6) return true;
+        if (/^(\d)\1+$/.test(digits)) return true;
+        const counts = {};
+        for (const ch of digits) counts[ch] = (counts[ch] || 0) + 1;
+        if (Math.max(...Object.values(counts)) / digits.length >= 0.8) return true;
+        if (/^(\d\d)\1{3,}$/.test(digits)) return true;
+        if ('01234567890123456789'.includes(digits) || '98765432109876543210'.includes(digits)) return true;
+        return false;
+    }
+
+    function validatePhoneClient(rawPhone) {
+        const phone = String(rawPhone || '').trim();
+        if (!phone || !/^\+?[0-9\s\-().]{8,30}$/.test(phone)) {
+            return {
+                valid: false,
+                error: 'Please enter a valid 10-digit Indian mobile number (starting with 6–9) or a valid international number with country code.'
+            };
+        }
+        const digits = phone.replace(/[^\d]/g, '');
+        const hasPlus = phone.startsWith('+');
+        const looksIndian = (!hasPlus && (digits.length === 10 || (digits.length === 11 && digits.startsWith('0')) || (digits.length === 12 && digits.startsWith('91')))) || (hasPlus && digits.startsWith('91'));
+
+        if (looksIndian) {
+            let nat = digits;
+            if (digits.length === 12 && digits.startsWith('91')) nat = digits.slice(2);
+            else if (digits.length === 11 && digits.startsWith('0')) nat = digits.slice(1);
+            if (!/^[6-9]\d{9}$/.test(nat)) {
+                return { valid: false, error: 'Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.' };
+            }
+            if (isRepeatedOrSequentialDigits(nat)) {
+                return { valid: false, error: 'Please enter an authentic Indian mobile number (test or sequential numbers are not accepted).' };
+            }
+            return { valid: true };
+        }
+
+        if (!hasPlus || !/^[1-9]\d{7,14}$/.test(digits) || isRepeatedOrSequentialDigits(digits)) {
+            return { valid: false, error: 'Please enter a valid 10-digit Indian mobile number (6–9) or international number with "+" country code.' };
+        }
+        return { valid: true };
+    }
+
+    function validateEmailClient(rawEmail, required = true) {
+        const email = String(rawEmail || '').trim().toLowerCase();
+        if (!email) {
+            return required
+                ? { valid: false, error: 'Please enter a valid email address (e.g. you@example.com).' }
+                : { valid: true };
+        }
+        const regex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+        if (!regex.test(email) || email.length < 5 || email.length > 120) {
+            return { valid: false, error: 'Please enter a valid email address.' };
+        }
+        return { valid: true };
+    }
+
+    async function submitToSecuredEndpoint(form, basePayload) {
+        const hpInput = ensureHoneypot(form);
+        if (hpInput && hpInput.value) {
+            throw new Error('Automated spam submission rejected.');
+        }
+
+        const turnstileToken = getTurnstileToken(form);
+        if (!turnstileToken) {
+            throw new Error('Please complete the security verification check before submitting.');
+        }
+
+        const renderedAt = Number(form && form.dataset && form.dataset.renderedAt) || Date.now();
+        const requestBody = Object.assign({}, basePayload, {
+            website_hp: hpInput ? hpInput.value : '',
+            turnstileToken,
+            'cf-turnstile-response': turnstileToken,
+            formElapsedMs: Math.max(0, Date.now() - renderedAt)
+        });
+
+        const apiUrl = (typeof window !== 'undefined' && window.STARLINE_CONFIG && typeof window.STARLINE_CONFIG.getEnquiryApiUrl === 'function')
+            ? window.STARLINE_CONFIG.getEnquiryApiUrl()
+            : '/api/enquiry';
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify(requestBody)
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data || data.ok !== true) {
+                throw new Error((data && data.error) || 'Unable to submit your enquiry right now. Please try again.');
+            }
+
+            // Optional EmailJS fallback ONLY when server confirms clean submission and SMTP wasn't dispatched
+            if (!data.emailSent && data.allowClientEmail === true && data.spamStatus === 'clean') {
+                try {
+                    if (!window.StarlineEmailJS) {
+                        try { await import('/js/emailjs-service.js'); } catch (e) {}
+                    }
+                    if (window.StarlineEmailJS && typeof window.StarlineEmailJS.sendEnquiryEmail === 'function') {
+                        const emailRes = await window.StarlineEmailJS.sendEnquiryEmail(Object.assign({}, requestBody, {
+                            id: data.enquiryId || data.id,
+                            spamStatus: data.spamStatus,
+                            turnstileVerified: true
+                        }));
+                        if (emailRes && emailRes.sent) {
+                            data.emailSent = true;
+                        }
+                    }
+                } catch (emailErr) {}
+            }
+
+            return data;
+        } finally {
+            resetTurnstile(form);
+            if (form) form.dataset.renderedAt = String(Date.now());
+        }
+    }
+
+    return {
+        attachToForm,
+        getTurnstileToken,
+        resetTurnstile,
+        validatePhoneClient,
+        validateEmailClient,
+        submitToSecuredEndpoint
+    };
+})();
+
+window.StarlineSecurity = StarlineSecurity;
+
+// Main form submission handler - Send to secured backend API with Turnstile & validation
 function handleEnquiry(event) {
     event.preventDefault();
     
@@ -1105,7 +1414,6 @@ function handleEnquiry(event) {
     const status = form.querySelector('.form-status') || document.getElementById('contactFormStatus');
     const submitBtn = form.querySelector('button[type="submit"]') || form.querySelector('.submit-btn');
     
-    // Prevent duplicate clicks
     if (submitBtn && submitBtn.disabled) return;
 
     const nameInput = getFormField(form, 'name', 'contactName', 'detailEnquiryName', 'name');
@@ -1117,7 +1425,7 @@ function handleEnquiry(event) {
     const messageInput = getFormField(form, 'message', 'contactMessage', 'detailEnquiryMessage', 'message');
     const formTypeInput = getFormField(form, 'formType');
 
-    // Honeypot check (Requirement #15)
+    // Honeypot check
     const hpInput = form.querySelector('input[name="website_hp"], input.hp-field');
     if (hpInput && hpInput.value) {
         return;
@@ -1145,34 +1453,34 @@ function handleEnquiry(event) {
         formData.product = pageTitle || 'General Adventure Project Enquiry';
     }
 
-    if (!formData.message) {
-        formData.message = `Project quote request for ${formData.product} at ${formData.location || 'India'}.`;
-    }
-    
-    // Client-side Validation (Only Name, Email, Phone, Message)
     if (!formData.name || formData.name.length < 2) {
         setFormStatus(status, '❌ Please enter your full name (minimum 2 characters).', 'error');
         nameInput?.focus();
         return;
     }
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!formData.email || !emailRegex.test(formData.email)) {
-        setFormStatus(status, '❌ Please enter a valid email address (e.g. you@example.com).', 'error');
+    const emailCheck = StarlineSecurity.validateEmailClient(formData.email, true);
+    if (!emailCheck.valid) {
+        setFormStatus(status, `❌ ${emailCheck.error}`, 'error');
         emailInput?.focus();
         return;
     }
 
-    const digitsOnly = formData.phone.replace(/[^\d]/g, '');
-    if (!formData.phone || digitsOnly.length < 8) {
-        setFormStatus(status, '❌ Please enter a valid contact phone number (minimum 8 digits).', 'error');
+    const phoneCheck = StarlineSecurity.validatePhoneClient(formData.phone);
+    if (!phoneCheck.valid) {
+        setFormStatus(status, `❌ ${phoneCheck.error}`, 'error');
         phoneInput?.focus();
         return;
     }
 
-    if (!formData.message || formData.message.length < 2) {
-        setFormStatus(status, '❌ Please provide some details about your project requirements.', 'error');
+    if (!formData.message || formData.message.length < 10) {
+        setFormStatus(status, '❌ Please provide details about your project requirements (minimum 10 characters).', 'error');
         messageInput?.focus();
+        return;
+    }
+
+    if (!StarlineSecurity.getTurnstileToken(form)) {
+        setFormStatus(status, '❌ Please complete the security verification check before submitting.', 'error');
         return;
     }
 
@@ -1180,54 +1488,15 @@ function handleEnquiry(event) {
     if (!formData.company) formData.company = 'N/A';
     if (!formData.product) formData.product = detectProductFromUrl(window.location.href);
 
-    // Show professional loading state & prevent duplicate submissions (Requirement #16)
     const originalBtnHtml = submitBtn ? submitBtn.innerHTML : 'Submit Enquiry';
     if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span> Submitting...';
     }
     setFormStatus(status, '⏳ Submitting your enquiry to our adventure engineering team...', 'loading');
-    
-    const submitEnquiry = async () => {
-        let directFbError = null;
-        // 1. Try Direct to Firebase Firestore via Modular SDK (pure static hosting compatible)
-        try {
-            if (typeof window.StarlineFirebase === 'undefined' || typeof window.StarlineFirebase.saveEnquiry !== 'function') {
-                try {
-                    await import('/js/firebase-init.js');
-                } catch (impErr) {}
-            }
 
-            if (typeof window.StarlineFirebase !== 'undefined' && typeof window.StarlineFirebase.saveEnquiry === 'function') {
-                return await window.StarlineFirebase.saveEnquiry(formData);
-            }
-        } catch (fbErr) {
-            console.warn('[Submission Note]: Direct Firestore error:', fbErr.message);
-            directFbError = fbErr;
-        }
-
-        // 2. Fallback: Submit to server backend /api/enquiry if accessible
-        try {
-            const res = await fetch('/api/enquiry', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify(formData)
-            });
-            if (res.ok) {
-                const data = await res.json();
-                return data;
-            }
-        } catch (serverErr) {
-            console.warn('[Submission Note]: Server endpoint error:', serverErr.message);
-        }
-
-        if (directFbError) throw directFbError;
-        throw new Error('Enquiry submission is temporarily unavailable. Please contact us directly via WhatsApp or phone.');
-    };
-
-    submitEnquiry()
+    StarlineSecurity.submitToSecuredEndpoint(form, formData)
     .then(data => {
-        // SUCCESS: Restore button and clear inline loading indicator
         if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.innerHTML = originalBtnHtml;
@@ -1236,7 +1505,6 @@ function handleEnquiry(event) {
         
         const enquiryId = data.enquiryId || data.id || generateStarlineEnquiryId();
         
-        // Display the professional success confirmation modal popup (Requirement #12)
         showEnquirySuccessModal({
             id: enquiryId,
             name: formData.name,
@@ -1248,10 +1516,9 @@ function handleEnquiry(event) {
             message: formData.message,
             emailSent: data.emailSent,
             emailError: data.emailError,
-            customerMessage: data.customerMessage || "Thank you for choosing Starline Adventures! We have successfully received your enquiry. Our team will review your requirements and get in touch with you shortly. We appreciate your interest and look forward to working with you."
+            customerMessage: data.customerMessage || "Thank you for choosing Starline Adventures! We have successfully received your enquiry. Our team will review your requirements and get in touch with you shortly."
         });
 
-        // Reset form inputs only after verified success
         form.reset();
     })
     .catch(error => {
@@ -1260,18 +1527,15 @@ function handleEnquiry(event) {
             submitBtn.disabled = false;
             submitBtn.innerHTML = originalBtnHtml;
         }
-        // Failure Handling (Requirement #13)
         if (status) {
             status.style.display = 'block';
             status.className = 'form-status error';
             status.innerHTML = `
                 <div style="background: #fef2f2; border: 1.5px solid #f87171; border-radius: 8px; padding: 14px 16px; margin: 12px 0; color: #991b1b; text-align: left;">
-                    <p style="font-weight: 700; margin: 0 0 6px; font-size: 0.95rem;">⚠️ We couldn't submit your enquiry right now. Please try again or contact us directly on WhatsApp/phone.</p>
-                    <p style="font-size: 0.85rem; margin: 0 0 10px; color: #b91c1c;">${escapeHtmlString(error.message || 'Submission error')}</p>
-                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <p style="font-weight: 700; margin: 0 0 6px; font-size: 0.95rem;">⚠️ ${escapeHtmlString(error.message || 'Submission could not be completed.')}</p>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
                         <a href="tel:+919424904000" style="display: inline-flex; align-items: center; gap: 4px; background: #0284c7; color: #fff; padding: 7px 14px; border-radius: 6px; text-decoration: none; font-size: 0.84rem; font-weight: 700;">📞 Call Starline</a>
-                        <a href="https://wa.me/919424904000?text=${encodeURIComponent('Hello Starline Adventures, I was trying to submit an enquiry on your website regarding ' + (formData.product || 'an adventure project') + '. Please get in touch.')}" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 4px; background: #25D366; color: #fff; padding: 7px 14px; border-radius: 6px; text-decoration: none; font-size: 0.84rem; font-weight: 700;">💬 WhatsApp Starline</a>
-                        <button type="button" class="btn-try-again" onclick="this.closest('form')?.querySelector('button[type=submit], .submit-btn')?.click()" style="background: #475569; color: #fff; border: 0; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 0.84rem; font-weight: 700;">🔄 Try Again</button>
+                        <a href="https://wa.me/919424904000?text=${encodeURIComponent('Hello Starline Adventures, I would like to submit an enquiry regarding ' + (formData.product || 'an adventure project') + '.')}" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 4px; background: #25D366; color: #fff; padding: 7px 14px; border-radius: 6px; text-decoration: none; font-size: 0.84rem; font-weight: 700;">💬 WhatsApp Starline</a>
                     </div>
                 </div>
             `;
@@ -1279,11 +1543,12 @@ function handleEnquiry(event) {
     });
 }
 
-// Attach form submit listeners to all enquiry forms on the page
+// Attach form submit listeners and Turnstile security to all enquiry forms on the page
 function initEnquiryForms() {
     const forms = document.querySelectorAll('.enquiry-form, #sidebarProductEnquiryForm, #productEnquiryForm');
     forms.forEach(form => {
         if (form.id === 'contactEnquiryForm') return;
+        StarlineSecurity.attachToForm(form);
         form.removeEventListener('submit', handleEnquiry);
         form.addEventListener('submit', handleEnquiry);
     });
@@ -1715,7 +1980,10 @@ function openQuoteModal(productName) {
         }
     }
 
-    // Open modal
+    // Open modal & attach Turnstile security
+    if (form) {
+        StarlineSecurity.attachToForm(form);
+    }
     modal.setAttribute('aria-hidden', 'false');
     modal.classList.add('active');
     document.body.style.overflow = 'hidden';
@@ -1804,25 +2072,31 @@ function bindQuoteModalEvents() {
             }
 
             // Validation - Email
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!email || !emailRegex.test(email)) {
-                showModalStatus('Please enter a valid email address (e.g. you@example.com).', 'error');
+            const emailCheck = StarlineSecurity.validateEmailClient(email, true);
+            if (!emailCheck.valid) {
+                showModalStatus(emailCheck.error, 'error');
                 emailInput?.focus();
                 return;
             }
 
-            // Validation - Phone
-            const phoneDigits = phone.replace(/[^\d]/g, '');
-            if (!phone || phoneDigits.length < 8) {
-                showModalStatus('Please enter a valid phone number (minimum 8 digits).', 'error');
+            // Validation - Phone (Indian mobile + valid international)
+            const phoneCheck = StarlineSecurity.validatePhoneClient(phone);
+            if (!phoneCheck.valid) {
+                showModalStatus(phoneCheck.error, 'error');
                 phoneInput?.focus();
                 return;
             }
 
             // Validation - Message
-            if (!message || message.length < 2) {
-                showModalStatus('Please enter your project requirements or message.', 'error');
+            if (!message || message.length < 10) {
+                showModalStatus('Please describe your project requirements or message (minimum 10 characters).', 'error');
                 messageInput?.focus();
+                return;
+            }
+
+            // Validation - Turnstile
+            if (!StarlineSecurity.getTurnstileToken(form)) {
+                showModalStatus('Please complete the security verification check before submitting.', 'error');
                 return;
             }
 
@@ -1843,43 +2117,7 @@ function bindQuoteModalEvents() {
                 formType: 'Get a Quote'
             };
 
-            const submitQuote = async () => {
-                let directFbError = null;
-                // 1. Direct Firebase Firestore submission (Modular SDK)
-                try {
-                    if (typeof window.StarlineFirebase === 'undefined' || typeof window.StarlineFirebase.saveEnquiry !== 'function') {
-                        try {
-                            await import('/js/firebase-init.js');
-                        } catch (impErr) {}
-                    }
-
-                    if (typeof window.StarlineFirebase !== 'undefined' && typeof window.StarlineFirebase.saveEnquiry === 'function') {
-                        return await window.StarlineFirebase.saveEnquiry(payload);
-                    }
-                } catch (fbErr) {
-                    console.warn('[Quote Modal]: Direct Firestore notice:', fbErr.message);
-                    directFbError = fbErr;
-                }
-
-                // 2. Server API fallback (/api/enquiry)
-                try {
-                    const res = await fetch('/api/enquiry', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-                    if (res.ok) {
-                        return await res.json();
-                    }
-                } catch (apiErr) {
-                    console.warn('[Quote Modal]: Server API notice:', apiErr.message);
-                }
-
-                if (directFbError) throw directFbError;
-                throw new Error('Service temporarily unavailable. Please try again or reach out directly on WhatsApp.');
-            };
-
-            submitQuote()
+            StarlineSecurity.submitToSecuredEndpoint(form, payload)
             .then(data => {
                 const enquiryId = data.enquiryId || data.id || generateStarlineEnquiryId();
                 
@@ -2066,6 +2304,9 @@ function openRequirementModal() {
         submitBtn.innerHTML = 'Submit Requirement &rarr;';
     }
 
+    if (form) {
+        StarlineSecurity.attachToForm(form);
+    }
     modal.setAttribute('aria-hidden', 'false');
     modal.classList.add('active');
     document.body.style.overflow = 'hidden';
@@ -2164,27 +2405,36 @@ function bindRequirementModalEvents() {
                 setFieldError(nameInput, 'reqErrorName', 'Please enter your full name (minimum 2 characters).');
             }
 
-            // 2. Phone Number* (Required)
-            const phoneClean = phone.replace(/[^\d+]/g, '');
-            if (!phone || phoneClean.length < 8) {
-                setFieldError(phoneInput, 'reqErrorPhone', 'Please enter a valid phone number (minimum 8 digits).');
+            // 2. Phone Number* (Required - Indian mobile or valid international)
+            const phoneCheck = StarlineSecurity.validatePhoneClient(phone);
+            if (!phoneCheck.valid) {
+                setFieldError(phoneInput, 'reqErrorPhone', phoneCheck.error);
             }
 
             // 3. Email (Optional, but if supplied validate pattern)
             if (email) {
-                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-                if (!emailRegex.test(email)) {
-                    setFieldError(emailInput, 'reqErrorEmail', 'Please enter a valid email address.');
+                const emailCheck = StarlineSecurity.validateEmailClient(email, false);
+                if (!emailCheck.valid) {
+                    setFieldError(emailInput, 'reqErrorEmail', emailCheck.error);
                 }
             }
 
-            // 4. Requirement Details* (Required)
-            if (!details || details.length < 2) {
-                setFieldError(detailsInput, 'reqErrorDetails', 'Please provide details about your requirement.');
+            // 4. Requirement Details* (Required, min 10 chars)
+            if (!details || details.length < 10) {
+                setFieldError(detailsInput, 'reqErrorDetails', 'Please provide details about your requirement (minimum 10 characters).');
             }
 
             if (!isValid) {
                 if (firstInvalid) firstInvalid.focus();
+                return;
+            }
+
+            if (!StarlineSecurity.getTurnstileToken(form)) {
+                if (status) {
+                    status.textContent = '❌ Please complete the security verification check before submitting.';
+                    status.className = 'quote-modal-status error';
+                    status.style.display = 'block';
+                }
                 return;
             }
 
@@ -2210,40 +2460,7 @@ function bindRequirementModalEvents() {
                 formType: 'Tell Us Your Requirement'
             };
 
-            const submitRequirement = async () => {
-                let directFbError = null;
-                try {
-                    if (typeof window.StarlineFirebase === 'undefined' || typeof window.StarlineFirebase.saveEnquiry !== 'function') {
-                        try {
-                            await import('/js/firebase-init.js');
-                        } catch (impErr) {}
-                    }
-                    if (typeof window.StarlineFirebase !== 'undefined' && typeof window.StarlineFirebase.saveEnquiry === 'function') {
-                        return await window.StarlineFirebase.saveEnquiry(payload);
-                    }
-                } catch (fbErr) {
-                    console.warn('[Requirement Modal]: Direct Firestore notice:', fbErr.message);
-                    directFbError = fbErr;
-                }
-
-                try {
-                    const res = await fetch('/api/enquiry', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-                    if (res.ok) {
-                        return await res.json();
-                    }
-                } catch (apiErr) {
-                    console.warn('[Requirement Modal]: Server API notice:', apiErr.message);
-                }
-
-                if (directFbError) throw directFbError;
-                throw new Error('Unable to submit requirement. Please try again or reach out on WhatsApp.');
-            };
-
-            submitRequirement()
+            StarlineSecurity.submitToSecuredEndpoint(form, payload)
             .then(data => {
                 const enquiryId = data.enquiryId || data.id || generateStarlineEnquiryId();
                 
@@ -2427,6 +2644,9 @@ function openAskActivityModal() {
         submitBtn.innerHTML = 'Send Request &rarr;';
     }
 
+    if (form) {
+        StarlineSecurity.attachToForm(form);
+    }
     modal.setAttribute('aria-hidden', 'false');
     modal.classList.add('active');
     document.body.style.overflow = 'hidden';
@@ -2527,17 +2747,17 @@ function bindAskActivityModalEvents() {
                 setFieldError(nameInput, 'askErrorName', 'Please enter your full name (minimum 2 characters).');
             }
 
-            // 2. Phone Number* (Required)
-            const phoneClean = phone.replace(/[^\d+]/g, '');
-            if (!phone || phoneClean.length < 8) {
-                setFieldError(phoneInput, 'askErrorPhone', 'Please enter a valid phone number (minimum 8 digits).');
+            // 2. Phone Number* (Required - Indian mobile or valid international)
+            const phoneCheck = StarlineSecurity.validatePhoneClient(phone);
+            if (!phoneCheck.valid) {
+                setFieldError(phoneInput, 'askErrorPhone', phoneCheck.error);
             }
 
             // 3. Email (Optional, but if supplied validate pattern)
             if (email) {
-                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-                if (!emailRegex.test(email)) {
-                    setFieldError(emailInput, 'askErrorEmail', 'Please enter a valid email address.');
+                const emailCheck = StarlineSecurity.validateEmailClient(email, false);
+                if (!emailCheck.valid) {
+                    setFieldError(emailInput, 'askErrorEmail', emailCheck.error);
                 }
             }
 
@@ -2546,13 +2766,22 @@ function bindAskActivityModalEvents() {
                 setFieldError(activityInput, 'askErrorActivity', 'Please specify the activity or equipment required.');
             }
 
-            // 5. Requirement Details* (Required)
-            if (!details || details.length < 2) {
-                setFieldError(detailsInput, 'askErrorDetails', 'Please provide details about your request.');
+            // 5. Requirement Details* (Required, min 10 chars)
+            if (!details || details.length < 10) {
+                setFieldError(detailsInput, 'askErrorDetails', 'Please provide details about your request (minimum 10 characters).');
             }
 
             if (!isValid) {
                 if (firstInvalid) firstInvalid.focus();
+                return;
+            }
+
+            if (!StarlineSecurity.getTurnstileToken(form)) {
+                if (status) {
+                    status.textContent = '❌ Please complete the security verification check before submitting.';
+                    status.className = 'quote-modal-status error';
+                    status.style.display = 'block';
+                }
                 return;
             }
 
@@ -2578,40 +2807,7 @@ function bindAskActivityModalEvents() {
                 formType: 'Ask for Another Activity'
             };
 
-            const submitAskRequest = async () => {
-                let directFbError = null;
-                try {
-                    if (typeof window.StarlineFirebase === 'undefined' || typeof window.StarlineFirebase.saveEnquiry !== 'function') {
-                        try {
-                            await import('/js/firebase-init.js');
-                        } catch (impErr) {}
-                    }
-                    if (typeof window.StarlineFirebase !== 'undefined' && typeof window.StarlineFirebase.saveEnquiry === 'function') {
-                        return await window.StarlineFirebase.saveEnquiry(payload);
-                    }
-                } catch (fbErr) {
-                    console.warn('[Ask Activity Modal]: Direct Firestore notice:', fbErr.message);
-                    directFbError = fbErr;
-                }
-
-                try {
-                    const res = await fetch('/api/enquiry', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-                    if (res.ok) {
-                        return await res.json();
-                    }
-                } catch (apiErr) {
-                    console.warn('[Ask Activity Modal]: Server API notice:', apiErr.message);
-                }
-
-                if (directFbError) throw directFbError;
-                throw new Error('Unable to submit request. Please try again or reach out on WhatsApp.');
-            };
-
-            submitAskRequest()
+            StarlineSecurity.submitToSecuredEndpoint(form, payload)
             .then(data => {
                 const enquiryId = data.enquiryId || data.id || generateStarlineEnquiryId();
                 
@@ -2800,6 +2996,7 @@ function initContactForm() {
     const form = document.getElementById('contactEnquiryForm');
     if (!form || form.dataset.bound === 'true') return;
     form.dataset.bound = 'true';
+    StarlineSecurity.attachToForm(form);
 
     // Auto-detect product internally from URL if provided (e.g., ?product=Zip%20Line)
     const urlParams = new URLSearchParams(window.location.search);
@@ -2853,30 +3050,39 @@ function initContactForm() {
         }
 
         // 1. Validate Name (Required)
-        if (!name) {
-            setError(nameInput, 'error-contactName', 'Please enter your full name.');
+        if (!name || name.length < 2) {
+            setError(nameInput, 'error-contactName', 'Please enter your full name (minimum 2 characters).');
         }
 
         // 2. Validate Email (Required)
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!email || !emailRegex.test(email)) {
-            setError(emailInput, 'error-contactEmail', 'Please enter a valid email address.');
+        const emailCheck = StarlineSecurity.validateEmailClient(email, true);
+        if (!emailCheck.valid) {
+            setError(emailInput, 'error-contactEmail', emailCheck.error);
         }
 
-        // 3. Validate Phone (Required)
-        const phoneClean = phone.replace(/[^\d+]/g, '');
-        if (!phone || phoneClean.length < 8) {
-            setError(phoneInput, 'error-contactPhone', 'Please enter a valid phone number (minimum 8 digits).');
+        // 3. Validate Phone (Required - Indian mobile or valid international)
+        const phoneCheck = StarlineSecurity.validatePhoneClient(phone);
+        if (!phoneCheck.valid) {
+            setError(phoneInput, 'error-contactPhone', phoneCheck.error);
         }
 
-        // 4. Validate Message (Required)
-        if (!message) {
-            setError(messageInput, 'error-contactMessage', 'Please provide details about your project requirements.');
+        // 4. Validate Message (Required, min 10 chars)
+        if (!message || message.length < 10) {
+            setError(messageInput, 'error-contactMessage', 'Please provide details about your project requirements (minimum 10 characters).');
         }
 
         if (!isValid) {
             if (firstInvalidField) {
                 firstInvalidField.focus();
+            }
+            return;
+        }
+
+        if (!StarlineSecurity.getTurnstileToken(form)) {
+            if (statusDiv) {
+                statusDiv.innerHTML = `<div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 12px; text-align: left; color: #991b1b; font-size: 0.92rem;">Please complete the security verification check before submitting.</div>`;
+                statusDiv.className = 'form-status error';
+                statusDiv.style.display = 'block';
             }
             return;
         }
@@ -2904,22 +3110,7 @@ function initContactForm() {
             formType: 'Contact Form'
         };
 
-        const submitContactForm = async () => {
-            // Direct to Firebase Firestore via Modular SDK (pure static hosting compatible)
-            if (typeof window.StarlineFirebase === 'undefined' || typeof window.StarlineFirebase.saveEnquiry !== 'function') {
-                try {
-                    await import('/js/firebase-init.js');
-                } catch (impErr) {}
-            }
-
-            if (typeof window.StarlineFirebase !== 'undefined' && typeof window.StarlineFirebase.saveEnquiry === 'function') {
-                return await window.StarlineFirebase.saveEnquiry(payload);
-            }
-
-            throw new Error('Firebase Firestore service is unavailable. Please check your internet connection and try again.');
-        };
-
-        submitContactForm()
+        StarlineSecurity.submitToSecuredEndpoint(form, payload)
         .then(data => {
             const enquiryId = data.enquiryId || data.id || generateStarlineEnquiryId();
             if (statusDiv) {
@@ -2947,13 +3138,13 @@ function initContactForm() {
                     name,
                     email,
                     phone,
-                    company,
-                    location,
-                    product: product || 'General Adventure Project Enquiry',
+                    company: 'N/A',
+                    location: 'Not specified',
+                    product: internalProduct || 'General Adventure Project Enquiry',
                     message,
                     emailSent: data.emailSent,
                     emailError: data.emailError,
-                    customerMessage: data.customerMessage || "Thank you for choosing Starline Adventures! We have successfully received your enquiry. Our team will review your requirements and get in touch with you shortly. We appreciate your interest and look forward to working with you."
+                    customerMessage: data.customerMessage || "Thank you for choosing Starline Adventures! We have successfully received your enquiry. Our team will review your requirements and get in touch with you shortly."
                 });
             }
 
@@ -2961,7 +3152,7 @@ function initContactForm() {
 
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = 'Request a Quote';
+                submitBtn.innerHTML = 'Get a Quote';
             }
         })
         .catch(err => {
@@ -2969,7 +3160,7 @@ function initContactForm() {
             if (statusDiv) {
                 statusDiv.innerHTML = `
                     <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 14px; text-align: left; color: #991b1b; font-size: 0.92rem; line-height: 1.5;">
-                        We couldn't submit your enquiry right now. Please try again or contact us directly by phone or WhatsApp.
+                        ${escapeHtmlString(err.message || "We couldn't submit your enquiry right now. Please try again or contact us directly by phone or WhatsApp.")}
                     </div>
                 `;
                 statusDiv.className = 'form-status error';
@@ -2977,7 +3168,7 @@ function initContactForm() {
             }
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = 'Request a Quote';
+                submitBtn.innerHTML = 'Get a Quote';
             }
         });
     });
@@ -3283,6 +3474,7 @@ window.closeQuoteModal = closeQuoteModal;
                     </div>
 
                     <form id="leadCaptureForm" class="lead-capture-form" novalidate>
+                        <input type="text" name="website_hp" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true">
                         <div class="lead-capture-group">
                             <label for="leadCaptureName" class="lead-capture-label">
                                 Full Name <span class="required" aria-hidden="true">*</span>
@@ -3330,12 +3522,15 @@ window.closeQuoteModal = closeQuoteModal;
                             <div class="lead-field-error" id="leadCapturePhoneError" role="alert" aria-live="polite"></div>
                         </div>
 
+                        <div class="starline-turnstile-wrap" data-turnstile-form="lead-popup"></div>
+
                         <button type="submit" id="leadCaptureSubmitBtn" class="lead-capture-submit">
                             <span class="lead-btn-text">Submit Request &rarr;</span>
                             <span class="lead-btn-loader" style="display: none;">
                                 <span class="lead-spinner" aria-hidden="true"></span> Submitting...
                             </span>
                         </button>
+                        <div class="lead-capture-status" id="leadCaptureStatus" role="alert" aria-live="polite" style="display: none;"></div>
                         <p class="lead-capture-privacy">🔒 Your contact details are 100% confidential. No spam.</p>
                     </form>
                 </div>
@@ -3432,6 +3627,18 @@ window.closeQuoteModal = closeQuoteModal;
             e.preventDefault();
             if (isSubmitting) return;
 
+            const hpInput = form.querySelector('input[name="website_hp"]');
+            if (hpInput && hpInput.value) {
+                return;
+            }
+
+            const statusBox = modal.querySelector('#leadCaptureStatus');
+            if (statusBox) {
+                statusBox.style.display = 'none';
+                statusBox.textContent = '';
+                statusBox.className = 'lead-capture-status';
+            }
+
             const nameVal = (nameInput?.value || '').trim();
             const emailVal = (emailInput?.value || '').trim();
             const phoneVal = (phoneInput?.value || '').trim();
@@ -3455,32 +3662,24 @@ window.closeQuoteModal = closeQuoteModal;
                 }
             }
 
-            // Email validation (required, must be valid email address)
-            const emailPattern = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
-            if (!emailVal) {
+            // Email validation
+            const emailCheck = StarlineSecurity.validateEmailClient(emailVal, true);
+            if (!emailCheck.valid) {
                 isValid = false;
                 emailInput?.classList.add('has-error');
                 if (emailError) {
-                    emailError.textContent = 'Please enter your email address.';
-                    emailError.classList.add('visible');
-                }
-            } else if (!emailPattern.test(emailVal) || emailVal.length < 5 || emailVal.length > 120) {
-                isValid = false;
-                emailInput?.classList.add('has-error');
-                if (emailError) {
-                    emailError.textContent = 'Please enter a valid email address.';
+                    emailError.textContent = emailCheck.error;
                     emailError.classList.add('visible');
                 }
             }
 
-            // Phone Number validation (required, must contain a valid number with >= 8 digits)
-            const cleanDigits = phoneVal.replace(/[^\d]/g, '');
-            const phoneRegex = /^\+?[0-9\s\-()]{8,25}$/;
-            if (!phoneVal || cleanDigits.length < 8 || !phoneRegex.test(phoneVal)) {
+            // Phone Number validation (Indian mobile or valid international)
+            const phoneCheck = StarlineSecurity.validatePhoneClient(phoneVal);
+            if (!phoneCheck.valid) {
                 isValid = false;
                 phoneInput?.classList.add('has-error');
                 if (phoneError) {
-                    phoneError.textContent = 'Please enter a valid phone number (minimum 8 digits).';
+                    phoneError.textContent = phoneCheck.error;
                     phoneError.classList.add('visible');
                 }
             }
@@ -3492,6 +3691,15 @@ window.closeQuoteModal = closeQuoteModal;
                     emailInput.focus();
                 } else if (phoneInput?.classList.contains('has-error')) {
                     phoneInput.focus();
+                }
+                return;
+            }
+
+            if (!StarlineSecurity.getTurnstileToken(form)) {
+                if (statusBox) {
+                    statusBox.textContent = '❌ Please complete the security verification check before submitting.';
+                    statusBox.className = 'lead-capture-status error';
+                    statusBox.style.display = 'block';
                 }
                 return;
             }
@@ -3521,51 +3729,26 @@ window.closeQuoteModal = closeQuoteModal;
             };
 
             let returnedEnquiryId = null;
-            let saveSucceeded = false;
-
-            // Submit using existing website / backend enquiry system
             try {
-                const res = await fetch('/api/enquiry', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
-                if (res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    if (data && (data.id || data.enquiryId)) {
-                        returnedEnquiryId = data.id || data.enquiryId;
-                    }
-                    saveSucceeded = true;
+                const data = await StarlineSecurity.submitToSecuredEndpoint(form, payload);
+                returnedEnquiryId = data.enquiryId || data.id || null;
+            } catch (submitErr) {
+                isSubmitting = false;
+                if (submitBtn) submitBtn.disabled = false;
+                if (btnText) btnText.style.display = 'inline';
+                if (btnLoader) btnLoader.style.display = 'none';
+                if (statusBox) {
+                    statusBox.textContent = `❌ ${submitErr.message || 'Unable to submit request right now. Please try again.'}`;
+                    statusBox.className = 'lead-capture-status error';
+                    statusBox.style.display = 'block';
                 }
-            } catch (fetchErr) {
-                console.warn('[Lead Capture]: Server endpoint fetch note:', fetchErr.message);
+                return;
             }
 
-            // Secondary fallback if server endpoint is inaccessible
-            if (!saveSucceeded) {
-                try {
-                    if (typeof window.StarlineFirebase !== 'undefined' && typeof window.StarlineFirebase.saveEnquiry === 'function') {
-                        const fbRes = await window.StarlineFirebase.saveEnquiry(payload);
-                        if (fbRes && fbRes.id) {
-                            returnedEnquiryId = fbRes.id;
-                        }
-                        saveSucceeded = true;
-                    }
-                } catch (fbErr) {
-                    console.warn('[Lead Capture]: Firebase fallback note:', fbErr.message);
-                }
-            }
-
-            // Record action in localStorage with 7 days expiry
+            // Record action in localStorage ONLY on verified success
             recordPopupAction('submitted');
-
-            // Reset in-flight submission state
             isSubmitting = false;
 
-            // Show Confirmation View: "Thank you! We have received your details. Our team will contact you shortly."
             const formContainer = modal.querySelector('#leadCaptureFormContainer');
             const successContainer = modal.querySelector('#leadCaptureSuccessContainer');
             const refBadge = modal.querySelector('#leadCaptureSuccessRef');
@@ -3582,7 +3765,6 @@ window.closeQuoteModal = closeQuoteModal;
             if (formContainer) formContainer.style.display = 'none';
             if (successContainer) successContainer.style.display = 'block';
 
-            // Auto-dismiss smoothly after 6.5 seconds if user hasn't clicked close
             setTimeout(() => {
                 const currentModal = document.getElementById('leadCaptureModal');
                 if (currentModal && (currentModal.classList.contains('is-open') || currentModal.classList.contains('active') || currentModal.style.display === 'flex')) {
@@ -3595,6 +3777,10 @@ window.closeQuoteModal = closeQuoteModal;
     function openLeadCapturePopup() {
         const modal = createLeadCaptureModal();
         if (!modal) return;
+        const form = modal.querySelector('#leadCaptureForm');
+        if (form) {
+            StarlineSecurity.attachToForm(form);
+        }
 
         // Reset views in case of previous submission
         const formContainer = modal.querySelector('#leadCaptureFormContainer');
