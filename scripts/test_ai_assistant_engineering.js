@@ -61,7 +61,7 @@ function httpRequestJson(method, path, bodyObj = null) {
         port: Number(process.env.TEST_PORT || 3000),
         path,
         method,
-        timeout: 15000,
+        timeout: 35000,
         headers: {
           'Content-Type': 'application/json',
           ...(payload ? { 'Content-Length': Buffer.byteLength(payload) } : {})
@@ -547,7 +547,29 @@ async function main() {
     assert.strictEqual(cleaned[3].role, 'model');
   });
 
-  await runTest(56, 'Live Server Health', 'Check /api/ai/health and /api/chat contract on running server', async () => {
+  await runTest(56, 'Model Config & Error Classification', 'Verify defaults (gemini-3.1-flash-lite / gemini-3.5-flash-lite) and strict classifyGeminiError separation', () => {
+    assert.strictEqual(geminiService.DEFAULT_MODEL, 'gemini-3.1-flash-lite');
+    assert.strictEqual(geminiService.DEFAULT_FALLBACK_MODEL, 'gemini-3.5-flash-lite');
+
+    const overloaded503 = geminiService.classifyGeminiError(new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}'));
+    assert.strictEqual(overloaded503.code, 'SERVICE_UNAVAILABLE');
+    assert.strictEqual(overloaded503.httpStatus, 503);
+    assert.strictEqual(overloaded503.shouldFallback, true);
+
+    const quota429 = geminiService.classifyGeminiError({ status: 429, message: 'RESOURCE_EXHAUSTED: quota exceeded for model' });
+    assert.strictEqual(quota429.code, 'RATE_LIMITED');
+    assert.strictEqual(quota429.shouldFallback, false);
+
+    const badKey = geminiService.classifyGeminiError({ status: 400, message: 'API_KEY_INVALID for model call' });
+    assert.strictEqual(badKey.code, 'INVALID_API_KEY');
+    assert.strictEqual(badKey.shouldFallback, false);
+
+    const missing404 = geminiService.classifyGeminiError({ status: 404, message: 'models/nonexistent is not found for API version v1' });
+    assert.strictEqual(missing404.code, 'MODEL_NOT_FOUND');
+    assert.strictEqual(missing404.shouldFallback, true);
+  });
+
+  await runTest(57, 'Live Server Health', 'Check /health, /api/ai/health, and /api/chat contract on running server', async () => {
     let health = null;
     for (let attempt = 0; attempt < 12; attempt++) {
       health = await httpRequestJson('GET', '/api/ai/health');
@@ -558,6 +580,14 @@ async function main() {
     }
     assert.strictEqual(health.status, 200, `Expected 200 from /api/ai/health, got ${health.status}`);
     assert.ok(typeof health.body.configured === 'boolean', '/api/ai/health must report boolean configured');
+
+    const rootHealth = await httpRequestJson('GET', '/health');
+    assert.strictEqual(rootHealth.status, 200, `Expected 200 from /health, got ${rootHealth.status}`);
+    assert.strictEqual(rootHealth.body.backendStatus, 'healthy');
+    assert.ok(rootHealth.body.gemini && rootHealth.body.gemini.primaryModel, '/health must report gemini.primaryModel');
+    assert.ok(rootHealth.body.gemini && rootHealth.body.gemini.fallbackModel, '/health must report gemini.fallbackModel');
+    assert.ok(rootHealth.body.firebase && typeof rootHealth.body.firebase.configured === 'boolean', '/health must report firebase status');
+    assert.ok(typeof rootHealth.body.uptimeSeconds === 'number', '/health must report uptimeSeconds');
 
     const chatRes = await httpRequestJson('POST', '/api/chat', {
       message: 'Which pipe is used for a 40-foot Giant Swing?',

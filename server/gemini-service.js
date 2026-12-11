@@ -1,7 +1,8 @@
 /**
  * Starline Adventures — Server-Side Google Gemini AI Service
  * Uses @google/genai SDK with modular technical knowledge, deterministic engineering
- * calculations via function calling, conversation memory, and multilingual support.
+ * calculations via function calling, conversation memory, intelligent model fallback,
+ * and live model connectivity diagnostics.
  */
 
 const crypto = require('crypto');
@@ -11,8 +12,11 @@ const { searchTechnicalKnowledge, lookupSteelReference, RIDE_MODULES } = require
 const { runEngineeringCalculation } = require('./engineering-calculator');
 
 const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
-const DEFAULT_FALLBACK_MODEL = 'gemini-4-hydrogen';
-const REQUEST_TIMEOUT_MS = 45000;
+const DEFAULT_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+const PRIMARY_TIMEOUT_MS = 12000;
+const FALLBACK_TIMEOUT_MS = 32000;
+const DIAGNOSTIC_TIMEOUT_MS = 8000;
+const DIAGNOSTIC_CACHE_MS = 60000;
 const MAX_HISTORY_TURNS = 12;
 const MAX_MESSAGE_CHARS = 2000;
 const MAX_HISTORY_ITEM_CHARS = 1500;
@@ -21,6 +25,11 @@ const MAX_TOOL_ROUNDS = 4;
 let cachedAiClient = null;
 let cachedKeyDigest = '';
 let lastLoggedConfigState = '';
+
+// Safe runtime telemetry (never stores API keys or user PII)
+let lastSuccessfulResponse = null;
+let lastErrorSummary = null;
+let lastConnectivityCheck = null;
 
 const TOOL_DECLARATIONS = [
   {
@@ -167,17 +176,30 @@ function executeToolCall(name, rawArgs) {
   }
 }
 
+function cleanEnvValue(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim();
+}
+
+function normalizeModelId(raw, fallback) {
+  const cleaned = cleanEnvValue(raw);
+  if (!cleaned) return fallback;
+  return cleaned.replace(/^models\//i, '').trim() || fallback;
+}
+
 function isPlaceholderKey(val) {
-  const lower = String(val || '').trim().toLowerCase();
+  const lower = cleanEnvValue(val).toLowerCase();
   return !lower || lower === 'your-api-key' || lower === 'your_api_key' || lower === 'your_gemini_api_key' || lower === 'undefined' || lower === 'null';
 }
 
 function getConfiguredApiKey() {
-  const primary = (process.env.GEMINI_API_KEY || '').trim();
+  const primary = cleanEnvValue(process.env.GEMINI_API_KEY);
   if (!isPlaceholderKey(primary)) {
     return { apiKey: primary, keySource: 'GEMINI_API_KEY' };
   }
-  const secondary = (process.env.GOOGLE_API_KEY || '').trim();
+  const secondary = cleanEnvValue(process.env.GOOGLE_API_KEY);
   if (!isPlaceholderKey(secondary)) {
     return { apiKey: secondary, keySource: 'GOOGLE_API_KEY' };
   }
@@ -185,13 +207,22 @@ function getConfiguredApiKey() {
 }
 
 function getConfiguredModel() {
-  const envModel = (process.env.GEMINI_MODEL || '').trim();
-  return envModel || DEFAULT_MODEL;
+  return normalizeModelId(process.env.GEMINI_MODEL, DEFAULT_MODEL);
 }
 
 function getFallbackModel() {
-  const envFallback = (process.env.GEMINI_FALLBACK_MODEL || '').trim();
-  return envFallback || DEFAULT_FALLBACK_MODEL;
+  return normalizeModelId(process.env.GEMINI_FALLBACK_MODEL, DEFAULT_FALLBACK_MODEL);
+}
+
+function redactSensitiveText(text) {
+  let out = String(text || '');
+  const { apiKey } = getConfiguredApiKey();
+  if (apiKey && apiKey.length >= 8) {
+    out = out.split(apiKey).join('***');
+  }
+  // Redact any Google API key pattern (AIza...) if echoed by upstream errors
+  out = out.replace(/AIza[0-9A-Za-z_-]{20,}/g, 'AIza***');
+  return out;
 }
 
 function initGeminiClient(options = {}) {
@@ -205,12 +236,13 @@ function initGeminiClient(options = {}) {
     cachedKeyDigest = '';
     if (!silent && lastLoggedConfigState !== 'missing') {
       lastLoggedConfigState = 'missing';
-      console.warn('[Starline AI]: GEMINI_API_KEY is not set in server environment. Configure GEMINI_API_KEY in AI Studio Secrets or environment variables.');
+      console.warn('[Starline AI]: GEMINI_API_KEY is not set in server environment.');
     }
     return {
       configured: false,
       initialized: false,
       model: primaryModel,
+      primaryModel,
       fallbackModel,
       keySource: null,
       client: null
@@ -230,7 +262,7 @@ function initGeminiClient(options = {}) {
     cachedKeyDigest = digest;
     if (!silent && lastLoggedConfigState !== `ready:${digest}`) {
       lastLoggedConfigState = `ready:${digest}`;
-      console.log(`[Starline AI]: Gemini client auto-initialized (source=${keySource}, model=${primaryModel}, fallback=${fallbackModel}).`);
+      console.log(`[Starline AI]: Gemini client auto-initialized (source=${keySource}, primary=${primaryModel}, fallback=${fallbackModel}).`);
     }
   }
 
@@ -238,6 +270,7 @@ function initGeminiClient(options = {}) {
     configured: true,
     initialized: true,
     model: primaryModel,
+    primaryModel,
     fallbackModel,
     keySource,
     client: cachedAiClient
@@ -249,9 +282,14 @@ function getGeminiStatus() {
   return {
     configured: state.configured,
     initialized: state.initialized,
-    model: state.model,
+    sdk: '@google/genai',
+    model: state.primaryModel,
+    primaryModel: state.primaryModel,
     fallbackModel: state.fallbackModel,
-    keySource: state.keySource
+    keySource: state.keySource,
+    lastSuccessfulResponse,
+    lastError: lastErrorSummary,
+    lastConnectivityCheck
   };
 }
 
@@ -343,69 +381,176 @@ function sanitizeHistory(rawHistory) {
   return sliced;
 }
 
-function classifyGeminiError(err) {
-  const rawMessage = String((err && (err.message || err.toString())) || 'Unknown AI service error');
-  const lower = rawMessage.toLowerCase();
-  const status = Number(err && (err.status || err.statusCode || err.code)) || 0;
+function parseEmbeddedApiError(err) {
+  const rawMessage = redactSensitiveText((err && (err.message || err.toString())) || 'Unknown AI service error');
+  let status = Number(err && (err.status || err.statusCode)) || 0;
+  let apiStatus = typeof (err && err.code) === 'string' ? err.code.toUpperCase() : '';
+  let apiMessage = rawMessage;
 
-  if (rawMessage === 'GEMINI_TIMEOUT' || lower.includes('timed out') || lower.includes('timeout')) {
+  const jsonStart = rawMessage.indexOf('{');
+  if (jsonStart !== -1) {
+    try {
+      const parsed = JSON.parse(rawMessage.slice(jsonStart));
+      const inner = parsed && parsed.error ? parsed.error : parsed;
+      if (inner && typeof inner === 'object') {
+        if (!status && Number(inner.code)) status = Number(inner.code);
+        if (typeof inner.status === 'string') apiStatus = inner.status.toUpperCase();
+        if (typeof inner.message === 'string') apiMessage = redactSensitiveText(inner.message);
+      }
+    } catch {
+      // keep raw text parsing
+    }
+  }
+
+  return {
+    rawMessage,
+    apiMessage,
+    lower: `${rawMessage} ${apiMessage}`.toLowerCase(),
+    status,
+    apiStatus,
+    errCode: typeof (err && err.code) === 'string' ? err.code : ''
+  };
+}
+
+function classifyGeminiError(err) {
+  const { rawMessage, lower, status, apiStatus, errCode } = parseEmbeddedApiError(err);
+
+  // 1. Timeouts
+  if (
+    rawMessage === 'GEMINI_TIMEOUT' ||
+    errCode === 'ETIMEDOUT' ||
+    (err && err.name === 'AbortError') ||
+    status === 504 ||
+    status === 408 ||
+    apiStatus === 'DEADLINE_EXCEEDED' ||
+    lower.includes('timed out') ||
+    lower.includes('timeout')
+  ) {
     return {
       httpStatus: 504,
       code: 'TIMEOUT',
       retryable: true,
+      shouldFallback: true,
       userMessage: 'The AI assistant took too long to respond. Please try again.'
     };
   }
 
-  if (status === 400 && (lower.includes('api key') || lower.includes('api_key_invalid'))) {
+  // 2. Empty upstream output
+  if (errCode === 'EMPTY_RESPONSE') {
+    return {
+      httpStatus: 502,
+      code: 'EMPTY_RESPONSE',
+      retryable: true,
+      shouldFallback: true,
+      userMessage: 'The AI assistant returned an empty response. Please try rephrasing or retrying.'
+    };
+  }
+
+  // 3. Invalid API Key / Authorization (never misclassify as MODEL_NOT_FOUND or switch models)
+  const isApiKeyPhrase =
+    lower.includes('api key') ||
+    lower.includes('api_key_invalid') ||
+    lower.includes('api_key') ||
+    lower.includes('invalid key') ||
+    lower.includes('permission_denied') ||
+    lower.includes('unauthenticated');
+
+  if (
+    status === 401 ||
+    status === 403 ||
+    apiStatus === 'PERMISSION_DENIED' ||
+    apiStatus === 'UNAUTHENTICATED' ||
+    (status === 400 && isApiKeyPhrase) ||
+    lower.includes('api_key_invalid')
+  ) {
     return {
       httpStatus: 503,
       code: 'INVALID_API_KEY',
       retryable: false,
-      userMessage: 'The AI service configuration needs attention (invalid API key). Please contact support or retry later.'
+      shouldFallback: false,
+      userMessage: 'The AI assistant is temporarily unavailable due to a server configuration issue.'
     };
   }
 
-  if (status === 403 || lower.includes('permission_denied') || lower.includes('api_key_invalid')) {
-    return {
-      httpStatus: 503,
-      code: 'INVALID_API_KEY',
-      retryable: false,
-      userMessage: 'The AI assistant is currently unavailable due to an API authorization issue.'
-    };
-  }
-
-  if (status === 429 || lower.includes('resource_exhausted') || lower.includes('quota') || lower.includes('rate limit')) {
+  // 4. Quota exhaustion / Rate limits (never misclassify as MODEL_NOT_FOUND)
+  if (
+    status === 429 ||
+    apiStatus === 'RESOURCE_EXHAUSTED' ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('quota') ||
+    lower.includes('rate limit') ||
+    lower.includes('too many requests')
+  ) {
     return {
       httpStatus: 429,
       code: 'RATE_LIMITED',
       retryable: true,
+      shouldFallback: false,
       userMessage: 'The AI assistant is receiving high demand right now. Please wait a moment and retry.'
     };
   }
 
-  if (status === 404 || lower.includes('not_found') || lower.includes('model')) {
+  // 5. Model Not Found / Unsupported Model (strict match — never trigger on generic "model" mentions in 503 messages)
+  const isModelMissingPhrase =
+    lower.includes('is not found') ||
+    lower.includes('not supported for generatecontent') ||
+    lower.includes('unknown model') ||
+    lower.includes('no longer available') ||
+    /models\/[a-z0-9._-]+.*not found/i.test(rawMessage);
+
+  if (status === 404 || apiStatus === 'NOT_FOUND' || isModelMissingPhrase) {
     return {
       httpStatus: 502,
       code: 'MODEL_NOT_FOUND',
       retryable: false,
-      userMessage: 'The configured AI model is currently unavailable. Please try again later.'
+      shouldFallback: true,
+      userMessage: 'The AI service is temporarily switching models. Please try again shortly.'
     };
   }
 
-  if (status === 503 || status === 502 || status === 500 || lower.includes('unavailable') || lower.includes('overloaded') || lower.includes('econnreset') || lower.includes('fetch failed')) {
+  // 6. Transient Upstream Availability / Overload / Network Errors
+  if (
+    status === 503 ||
+    status === 502 ||
+    status === 500 ||
+    apiStatus === 'UNAVAILABLE' ||
+    apiStatus === 'INTERNAL' ||
+    errCode === 'ECONNRESET' ||
+    errCode === 'ENOTFOUND' ||
+    errCode === 'ECONNREFUSED' ||
+    lower.includes('high demand') ||
+    lower.includes('overloaded') ||
+    lower.includes('unavailable') ||
+    lower.includes('econnreset') ||
+    lower.includes('fetch failed') ||
+    lower.includes('network')
+  ) {
     return {
       httpStatus: 503,
       code: 'SERVICE_UNAVAILABLE',
       retryable: true,
-      userMessage: 'The AI service is temporarily busy. Please retry in a few seconds.'
+      shouldFallback: true,
+      userMessage: 'The AI service is temporarily experiencing high demand. Please retry in a few seconds.'
     };
   }
 
+  // 7. Invalid Request (non-key 400)
+  if (status === 400 || apiStatus === 'INVALID_ARGUMENT') {
+    return {
+      httpStatus: 400,
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      shouldFallback: false,
+      userMessage: 'Unable to process this request. Please rephrase your question and try again.'
+    };
+  }
+
+  // 8. Generic Upstream Failure
   return {
     httpStatus: 502,
     code: 'GEMINI_ERROR',
     retryable: true,
+    shouldFallback: true,
     userMessage: 'Unable to generate an AI response right now. Please try again.'
   };
 }
@@ -431,7 +576,11 @@ function getThinkingConfigForModel(model) {
   if (lower.startsWith('gemini-4-')) {
     return { thinkingLevel: ThinkingLevel.LOW };
   }
-  if (lower.startsWith('gemini-3.1-flash-lite') || lower.startsWith('gemini-3-flash')) {
+  if (
+    lower.startsWith('gemini-3.5-flash-lite') ||
+    lower.startsWith('gemini-3.1-flash-lite') ||
+    lower.startsWith('gemini-3-flash')
+  ) {
     return { thinkingLevel: ThinkingLevel.MINIMAL };
   }
   if (lower.startsWith('gemini-3')) {
@@ -440,12 +589,30 @@ function getThinkingConfigForModel(model) {
   return undefined;
 }
 
-async function runToolAugmentedConversation(ai, model, initialContents) {
-  const deadline = Date.now() + REQUEST_TIMEOUT_MS;
+function extractSafeResponseText(response) {
+  if (!response) return '';
+  const candidate = response.candidates && response.candidates[0];
+  const parts = candidate && candidate.content && candidate.content.parts;
+  if (Array.isArray(parts) && parts.length > 0) {
+    const joined = parts
+      .filter(p => p && typeof p.text === 'string' && !p.thought)
+      .map(p => p.text)
+      .join('')
+      .trim();
+    if (joined) return joined;
+  }
+  const hasFnCalls = Array.isArray(response.functionCalls) && response.functionCalls.length > 0;
+  if (!hasFnCalls && typeof response.text === 'string') {
+    return response.text.trim();
+  }
+  return '';
+}
+
+async function runToolAugmentedConversation(ai, model, initialContents, timeoutMs = FALLBACK_TIMEOUT_MS) {
+  const deadline = Date.now() + timeoutMs;
   const thinkingConfig = getThinkingConfigForModel(model);
-  const config = {
+  const baseConfig = {
     systemInstruction: SYSTEM_INSTRUCTION,
-    tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
     ...(thinkingConfig ? { thinkingConfig } : {})
   };
 
@@ -457,11 +624,15 @@ async function runToolAugmentedConversation(ai, model, initialContents) {
       throw new Error('GEMINI_TIMEOUT');
     }
 
+    const roundConfig = round < MAX_TOOL_ROUNDS
+      ? { ...baseConfig, tools: [{ functionDeclarations: TOOL_DECLARATIONS }] }
+      : baseConfig;
+
     const response = await withTimeout(
       ai.models.generateContent({
         model,
         contents: conversation,
-        config
+        config: roundConfig
       }),
       remainingMs
     );
@@ -491,7 +662,7 @@ async function runToolAugmentedConversation(ai, model, initialContents) {
       continue;
     }
 
-    const text = response && typeof response.text === 'string' ? response.text.trim() : '';
+    const text = extractSafeResponseText(response);
     if (!text) {
       const emptyErr = new Error('Empty response received from Gemini model');
       emptyErr.code = 'EMPTY_RESPONSE';
@@ -506,19 +677,25 @@ async function runToolAugmentedConversation(ai, model, initialContents) {
   throw loopErr;
 }
 
-async function callGeminiWithRetry(ai, model, contents) {
-  const maxAttempts = 2;
-  let lastError = null;
+async function callGeminiWithRetry(ai, model, contents, options = {}) {
+  const {
+    maxAttempts = 2,
+    timeoutMs = FALLBACK_TIMEOUT_MS,
+    allowTransientRetry = true
+  } = options;
 
+  let lastError = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      return await runToolAugmentedConversation(ai, model, contents);
+      return await runToolAugmentedConversation(ai, model, contents, timeoutMs);
     } catch (err) {
       lastError = err;
       const classified = classifyGeminiError(err);
-      const shouldRetry = attempt < maxAttempts && classified.retryable && classified.code === 'SERVICE_UNAVAILABLE';
+      const shouldRetry = allowTransientRetry && attempt < maxAttempts && classified.code === 'SERVICE_UNAVAILABLE';
       if (shouldRetry) {
-        await new Promise(r => setTimeout(r, 600 * attempt));
+        const jitter = Math.floor(Math.random() * 150);
+        const backoffMs = 500 * Math.pow(2, attempt - 1) + jitter;
+        await new Promise(r => setTimeout(r, backoffMs));
         continue;
       }
       throw err;
@@ -548,11 +725,11 @@ async function generateChatReply({ message, history = [], sessionId = '' }) {
       code: 'MISSING_API_KEY',
       configured: false,
       retryable: false,
-      error: 'STARLINE AI ASSISTANT is not configured on the server (missing GEMINI_API_KEY environment secret).'
+      error: 'STARLINE AI ASSISTANT is temporarily unavailable due to missing server AI configuration.'
     };
   }
 
-  const primaryModel = initState.model;
+  const primaryModel = initState.primaryModel;
   const fallbackModel = initState.fallbackModel;
   const sanitizedHistory = sanitizeHistory(history);
 
@@ -573,43 +750,64 @@ async function generateChatReply({ message, history = [], sessionId = '' }) {
   let lastErr = null;
   for (let i = 0; i < candidateModels.length; i++) {
     const activeModel = candidateModels[i];
+    const isPrimary = i === 0;
+    const hasFallback = candidateModels.length > 1;
+    const startedAt = Date.now();
+
     try {
-      const reply = await callGeminiWithRetry(initState.client, activeModel, contents);
+      const reply = await callGeminiWithRetry(initState.client, activeModel, contents, {
+        // When a fallback exists, fail fast on primary and switch immediately rather than stalling;
+        // reserve transient exponential-backoff retry for the final/fallback model.
+        maxAttempts: isPrimary && hasFallback ? 1 : 2,
+        allowTransientRetry: !(isPrimary && hasFallback),
+        timeoutMs: isPrimary && hasFallback ? PRIMARY_TIMEOUT_MS : FALLBACK_TIMEOUT_MS
+      });
+
+      const latencyMs = Date.now() - startedAt;
+      lastSuccessfulResponse = {
+        model: activeModel,
+        timestamp: new Date().toISOString(),
+        latencyMs,
+        fallbackUsed: !isPrimary
+      };
+
       return {
         ok: true,
         httpStatus: 200,
         reply,
         model: activeModel,
+        fallbackUsed: !isPrimary,
+        latencyMs,
         sessionId: sessionId || undefined
       };
     } catch (err) {
       lastErr = err;
       const classified = classifyGeminiError(err);
-      const canTryFallback = (
-        i === 0 &&
-        candidateModels.length > 1 &&
-        (classified.code === 'MODEL_NOT_FOUND' || classified.code === 'SERVICE_UNAVAILABLE' || classified.code === 'TIMEOUT')
-      );
-      if (canTryFallback) {
-        console.warn(`[Starline AI]: Primary model "${activeModel}" failed (${classified.code}); retrying with fallback model "${candidateModels[1]}".`);
+      const safeDetail = redactSensitiveText(err && err.message ? err.message : String(err));
+
+      lastErrorSummary = {
+        code: classified.code,
+        httpStatus: classified.httpStatus,
+        model: activeModel,
+        timestamp: new Date().toISOString()
+      };
+
+      if (isPrimary && hasFallback && classified.shouldFallback) {
+        console.warn(
+          `[Starline AI]: Primary model "${activeModel}" failed (${classified.code}, ${classified.httpStatus}); switching to fallback model "${candidateModels[1]}". Detail: ${safeDetail}`
+        );
         continue;
       }
+
+      console.error(
+        `[Gemini Service Error] [${classified.code}] [model=${activeModel}] [http=${classified.httpStatus}] (session=${sessionId || 'anon'}):`,
+        safeDetail
+      );
       break;
     }
   }
 
-  if (lastErr && lastErr.code === 'EMPTY_RESPONSE') {
-    return {
-      ok: false,
-      httpStatus: 502,
-      code: 'EMPTY_RESPONSE',
-      retryable: true,
-      error: 'The AI assistant returned an empty response. Please try rephrasing or retrying.'
-    };
-  }
-
   const classified = classifyGeminiError(lastErr);
-  console.error(`[Gemini Service Error] [${classified.code}] (session=${sessionId || 'anon'}):`, lastErr && lastErr.message ? lastErr.message : lastErr);
   return {
     ok: false,
     httpStatus: classified.httpStatus,
@@ -619,11 +817,112 @@ async function generateChatReply({ message, history = [], sessionId = '' }) {
   };
 }
 
+async function probeSingleModel(ai, modelName, timeoutMs = DIAGNOSTIC_TIMEOUT_MS) {
+  const startedAt = Date.now();
+  const thinkingConfig = getThinkingConfigForModel(modelName);
+  try {
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model: modelName,
+        contents: 'Reply with OK',
+        config: thinkingConfig ? { thinkingConfig } : undefined
+      }),
+      timeoutMs
+    );
+    const text = extractSafeResponseText(response);
+    return {
+      model: modelName,
+      accessible: Boolean(text),
+      httpStatus: 200,
+      code: text ? 'OK' : 'EMPTY_RESPONSE',
+      latencyMs: Date.now() - startedAt,
+      checkedAt: new Date().toISOString()
+    };
+  } catch (err) {
+    const classified = classifyGeminiError(err);
+    const parsed = parseEmbeddedApiError(err);
+    return {
+      model: modelName,
+      accessible: false,
+      httpStatus: classified.httpStatus,
+      code: classified.code,
+      latencyMs: Date.now() - startedAt,
+      message: redactSensitiveText(parsed.apiMessage || classified.userMessage).slice(0, 220),
+      checkedAt: new Date().toISOString()
+    };
+  }
+}
+
+async function verifyModelConnectivity(options = {}) {
+  const { force = false, timeoutMs = DIAGNOSTIC_TIMEOUT_MS } = options;
+  const now = Date.now();
+  if (!force && lastConnectivityCheck && (now - new Date(lastConnectivityCheck.checkedAt).getTime()) < DIAGNOSTIC_CACHE_MS) {
+    return { ...lastConnectivityCheck, cached: true };
+  }
+
+  const initState = initGeminiClient({ silent: true });
+  if (!initState.configured || !initState.client) {
+    const unconfigured = {
+      ok: false,
+      configured: false,
+      sdk: '@google/genai',
+      endpoint: 'generativelanguage.googleapis.com',
+      checkedAt: new Date().toISOString(),
+      cached: false,
+      primary: { model: initState.primaryModel, accessible: false, code: 'MISSING_API_KEY', httpStatus: 503 },
+      fallback: { model: initState.fallbackModel, accessible: false, code: 'MISSING_API_KEY', httpStatus: 503 },
+      activeAvailableModel: null
+    };
+    lastConnectivityCheck = unconfigured;
+    return unconfigured;
+  }
+
+  const [primaryResult, fallbackResult] = await Promise.all([
+    probeSingleModel(initState.client, initState.primaryModel, timeoutMs),
+    initState.fallbackModel && initState.fallbackModel !== initState.primaryModel
+      ? probeSingleModel(initState.client, initState.fallbackModel, timeoutMs)
+      : Promise.resolve(null)
+  ]);
+
+  const activeAvailableModel = primaryResult.accessible
+    ? primaryResult.model
+    : (fallbackResult && fallbackResult.accessible ? fallbackResult.model : null);
+
+  const report = {
+    ok: Boolean(activeAvailableModel),
+    configured: true,
+    sdk: '@google/genai',
+    endpoint: 'generativelanguage.googleapis.com',
+    checkedAt: new Date().toISOString(),
+    cached: false,
+    primary: primaryResult,
+    fallback: fallbackResult,
+    activeAvailableModel
+  };
+
+  lastConnectivityCheck = report;
+  if (activeAvailableModel) {
+    const winner = primaryResult.accessible ? primaryResult : fallbackResult;
+    lastSuccessfulResponse = {
+      model: activeAvailableModel,
+      timestamp: winner.checkedAt,
+      latencyMs: winner.latencyMs,
+      fallbackUsed: !primaryResult.accessible
+    };
+  }
+
+  return report;
+}
+
 // Auto-initialize Gemini client on module load
 initGeminiClient();
 
 module.exports = {
+  DEFAULT_MODEL,
+  DEFAULT_FALLBACK_MODEL,
   generateChatReply,
+  verifyModelConnectivity,
+  classifyGeminiError,
   getConfiguredModel,
   getFallbackModel,
   getGeminiStatus,

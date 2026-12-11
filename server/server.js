@@ -1,4 +1,6 @@
-require('dotenv').config();
+if (!process.env.RENDER && !process.env.RENDER_EXTERNAL_URL) {
+  require('dotenv').config({ override: false });
+}
 const express = require('express');
 const nodemailer = require('nodemailer');
 const path = require('path');
@@ -8,7 +10,7 @@ const compression = require('compression');
 const ROOT_DIR = path.resolve(__dirname, '..');
 const StarlineImageMap = require(path.join(ROOT_DIR, 'js/image-map.js'));
 
-const { generateChatReply, getGeminiStatus, initGeminiClient } = require('./gemini-service');
+const { generateChatReply, getGeminiStatus, initGeminiClient, verifyModelConnectivity } = require('./gemini-service');
 const quizService = require('./quiz-service');
 const quizRealtime = require('./quiz-realtime');
 const enquirySecurity = require('./enquiry-security');
@@ -1464,60 +1466,126 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-// Public Health Check Endpoints (both /health, /api/health, and /api/ai/health - no secrets exposed)
-function handleHealthCheck(req, res) {
+function formatUptime(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  return `${hrs}h ${mins}m ${secs}s`;
+}
+
+// Public Health Check Endpoints (/health, /api/health, /api/ai/health, /api/ai/diagnostic - no secrets exposed)
+async function handleHealthCheck(req, res) {
   const clientIp = getClientIp(req);
   if (!checkApiRateLimit(clientIp)) {
     return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
   }
 
+  const shouldVerifyModels = req.query && (req.query.verify === 'true' || req.query.probe === 'true' || req.query.diagnostic === 'true');
   const geminiStatus = getGeminiStatus();
+  let connectivity = geminiStatus.lastConnectivityCheck || null;
+
+  if (shouldVerifyModels) {
+    if (!checkChatRateLimit(clientIp)) {
+      return res.status(429).json({ ok: false, error: 'Diagnostic rate limit exceeded' });
+    }
+    connectivity = await verifyModelConnectivity({ force: false });
+  }
+
+  const uptimeSeconds = Math.floor(process.uptime());
+  const firestoreConfigured = Boolean(firebaseConfig && firebaseConfig.projectId);
+  const firebaseStatus = adminFirestoreDb
+    ? 'connected'
+    : (firestoreConfigured ? 'client_config_only' : 'unconfigured');
+
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   return res.json({
     ok: true,
     status: 'ok',
+    backendStatus: 'healthy',
     service: 'starline-adventures-chatbot-api',
-    version: '2.0.0',
+    version: '2.1.0',
+    environment: NODE_ENV,
+    renderRuntime: IS_RENDER_ENV,
     aiConfigured: geminiStatus.configured,
     gemini: {
       configured: geminiStatus.configured,
       initialized: geminiStatus.initialized,
-      model: geminiStatus.model,
+      sdk: geminiStatus.sdk,
+      primaryModel: geminiStatus.primaryModel,
       fallbackModel: geminiStatus.fallbackModel,
-      keySource: geminiStatus.keySource
+      model: geminiStatus.primaryModel,
+      lastSuccessfulResponse: geminiStatus.lastSuccessfulResponse,
+      lastError: geminiStatus.lastError,
+      ...(connectivity ? { connectivity } : {})
     },
-    model: geminiStatus.model,
+    model: geminiStatus.primaryModel,
     fallbackModel: geminiStatus.fallbackModel,
-    firestoreConfigured: Boolean(firebaseConfig && firebaseConfig.projectId),
-    uptimeSeconds: Math.floor(process.uptime()),
+    firebase: {
+      configured: firestoreConfigured,
+      adminConnected: Boolean(adminFirestoreDb),
+      watcherActive: Boolean(firestoreWatcherActive),
+      status: firebaseStatus
+    },
+    firestoreConfigured,
+    uptimeSeconds,
+    uptimeFormatted: formatUptime(uptimeSeconds),
     time: new Date().toISOString()
   });
 }
 
 app.get('/health', handleHealthCheck);
 app.get('/api/health', handleHealthCheck);
-app.get('/api/ai/health', (req, res) => {
+
+app.get('/api/ai/health', async (req, res) => {
   const clientIp = getClientIp(req);
   if (!checkApiRateLimit(clientIp)) {
     return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
   }
 
+  const shouldVerifyModels = req.query && (req.query.verify === 'true' || req.query.probe === 'true' || req.query.diagnostic === 'true');
   const geminiStatus = getGeminiStatus();
+  let connectivity = geminiStatus.lastConnectivityCheck || null;
+  if (shouldVerifyModels) {
+    if (!checkChatRateLimit(clientIp)) {
+      return res.status(429).json({ ok: false, error: 'Diagnostic rate limit exceeded' });
+    }
+    connectivity = await verifyModelConnectivity({ force: false });
+  }
+
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   return res.json({
-    ok: geminiStatus.configured,
-    status: geminiStatus.configured ? 'ready' : 'unconfigured',
-    code: geminiStatus.configured ? 'OK' : 'MISSING_API_KEY',
+    ok: geminiStatus.configured && (!connectivity || connectivity.ok),
+    status: !geminiStatus.configured ? 'unconfigured' : (connectivity && !connectivity.ok ? 'degraded' : 'ready'),
+    code: !geminiStatus.configured ? 'MISSING_API_KEY' : (connectivity && !connectivity.ok ? 'MODEL_CONNECTIVITY_ISSUE' : 'OK'),
     configured: geminiStatus.configured,
     initialized: geminiStatus.initialized,
-    model: geminiStatus.model,
+    sdk: geminiStatus.sdk,
+    model: geminiStatus.primaryModel,
+    primaryModel: geminiStatus.primaryModel,
     fallbackModel: geminiStatus.fallbackModel,
-    keySource: geminiStatus.keySource,
+    lastSuccessfulResponse: geminiStatus.lastSuccessfulResponse,
+    lastError: geminiStatus.lastError,
+    ...(connectivity ? { connectivity } : {}),
     message: geminiStatus.configured
-      ? 'Gemini AI client is configured and initialized automatically from server environment secrets.'
+      ? 'Gemini AI client is configured and initialized from server environment variables.'
       : 'GEMINI_API_KEY is not configured in server environment variables.',
     time: new Date().toISOString()
   });
+});
+
+app.get('/api/ai/diagnostic', async (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkApiRateLimit(clientIp) || !checkChatRateLimit(clientIp)) {
+    return res.status(429).json({ ok: false, code: 'RATE_LIMITED', error: 'Diagnostic rate limit exceeded.' });
+  }
+
+  const report = await verifyModelConnectivity({ force: false });
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const statusCode = report.ok
+    ? 200
+    : ((report.primary && report.primary.httpStatus) || 503);
+  return res.status(statusCode).json(report);
 });
 
 // Firebase client config endpoint (public web keys only)

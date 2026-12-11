@@ -331,10 +331,12 @@
         const code = data && typeof data.code === 'string' ? data.code.trim() : '';
 
         if (!res.ok) {
-            const statusLabel = `HTTP ${res.status}${code ? ` · ${code}` : ''}`;
-            const formattedError = backendErr
-                ? `${backendErr} (${statusLabel})`
-                : `STARLINE AI ASSISTANT returned an error (${statusLabel}). Please retry.`;
+            const defaultByStatus = res.status === 429
+                ? 'The AI assistant is receiving high demand right now. Please wait a moment and try again.'
+                : res.status === 504
+                    ? 'The request took too long to complete. Please try again.'
+                    : 'STARLINE AI ASSISTANT is temporarily unable to answer right now. Please try again in a moment.';
+            const formattedError = backendErr || defaultByStatus;
             const shouldFallback = res.status === 404 || res.status === 405;
             return {
                 status: 'http_error',
@@ -348,7 +350,7 @@
         if (parseError) {
             return {
                 status: 'parse_error',
-                errorMessage: 'Unable to parse the AI assistant JSON response. Please retry.',
+                errorMessage: 'Unable to read the AI assistant response right now. Please try again.',
                 shouldFallbackToRender: true
             };
         }
@@ -356,15 +358,13 @@
         if (!rawText || data === null || data === undefined) {
             return {
                 status: 'empty_response',
-                errorMessage: 'STARLINE AI ASSISTANT returned an empty response. Please retry.',
+                errorMessage: 'STARLINE AI ASSISTANT returned an empty response. Please try again.',
                 shouldFallbackToRender: false
             };
         }
 
         if (typeof data === 'object' && (data.ok === false || (backendErr && !replyText))) {
-            const formattedBackendErr = backendErr
-                ? (code ? `${backendErr} (${code})` : backendErr)
-                : `STARLINE AI ASSISTANT could not complete your request${code ? ` (${code})` : ''}. Please retry.`;
+            const formattedBackendErr = backendErr || 'STARLINE AI ASSISTANT could not complete your request right now. Please try again.';
             return {
                 status: 'backend_error',
                 code,
